@@ -26,6 +26,24 @@ The oracle exercises native priority and registration identity, two registered i
 
 **Release evidence.** Gate the declared compatibility range on observed test results. Publish the verified subset, platform requirements, stable diagnostics, and threat model. Record median and 95th percentile cold load/verification and warm protected hook execution, native baseline timings, peak memory, and the fixture and machine configuration. Review resource defaults on an installed WordPress fixture before a production release. Full-site lifecycle and dependency tests, parser/verifier fuzzing, and signing-key rotation exercises are separate acceptance gates.
 
+## Sheyda product acceptance
+
+Select a versioned Sheyda plugin and theme for release qualification. Record the source revision, protected modules, exercised workflows, and supported WordPress and dependency versions for each. Use the original product as the behavior baseline and install the protected release archive on a comparable WordPress site. Exercise the same WordPress entry points with equivalent inputs and site state. Candidate workflows below should be matched to the selected products before making compatibility claims.
+
+| Integration | Evidence from the installed release |
+| --- | --- |
+| Sheyda plugin | Exercise activation and deactivation where the plugin defines them and invoke a real admin or frontend workflow that passes through protected code. Compare returned values, hook effects and callbacks, and any user-visible state changes with the native release. |
+| Sheyda theme | Switch to the packaged theme on a test site and exercise a real render path that uses a protected decision or transformation. Compare rendered output and relevant theme settings or hook effects. Keep theme bootstrap, templates required by WordPress, and public assets in the distribution. |
+| WooCommerce and Elementor | Run representative workflows on the supported versions of each dependency. Preserve the native PHP types used by framework discovery and dispatch. Where a framework requires a native class or callback, keep that entry point in PHP and delegate eligible implementation logic through the protected boundary. |
+
+For each protected release candidate, retain evidence for the complete path from selected PHP source to installed product.
+
+- **Compilation and execution.** The build report accounts for every source file selected for protection and names its SPB output. Unsupported constructs stop the build with an actionable diagnostic. On the installed site, the native entry point invokes the verified package through the PHP VM and produces the expected result through the approved bridge. Exercise the shipped runtime without build dependencies, shell access, or an SPP-specific extension. [PHP subset](0003-php-subset.md) · [Native bridge](0005-native-bridge-and-wordpress.md)
+- **Distribution contents.** Inspect the actual release archive against the selected-source inventory and the list of intended shippable files. Check for copies of selected source under other paths, source maps, compiler and build artifacts, and signing material. The archive ships the SPB, runtime, trusted public verification configuration, native integration PHP, and intended assets. Review the bytecode symbol and constant pools for exposed names and literals. This review records what remains visible to someone analyzing the distributed product. [Signing and key rotation](0002-signing-and-key-rotation.md) · [Bytecode format](0004-bytecode-and-validation.md)
+- **Integrity and bridge rejections.** The installed workflow accepts the intended signed artifact. Tests using an altered copy and an artifact signed by an untrusted key verify that loading fails before protected instructions run or register hooks. Test that a valid signature cannot authorize an import disabled by the product policy. [SPB container](0001-spb-container.md) · [Native bridge](0005-native-bridge-and-wordpress.md)
+
+The signed core-hook PoC supplies early evidence for compilation, verification, execution, and callback behavior. Product qualification supplies the deployment and behavior evidence for a plugin or theme release.
+
 ## Implementation and phase gates
 
 | Phase | Main files and work | Tests and acceptance | Compatibility, security, and performance |
