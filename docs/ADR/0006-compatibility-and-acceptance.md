@@ -1,0 +1,40 @@
+# ADR 006 · Compatibility and acceptance
+
+**Status** · Proposed
+
+## Runtime loading
+
+Build on PHP 8.2 or later using a Composer lockfile. Ship the first runtime profile as PHP 8.0-compatible source with explicit relative `require_once` loading of bundled runtime and format classes. Target 64-bit PHP 8.0–8.5 with standard Hash and Sodium available. Fail clearly at bootstrap on unsupported PHP version, integer width, or unavailable crypto. The 64-bit requirement gives a single integer model for the subset and format across hosts. Standard Sodium is an explicit deployment requirement for this profile.
+
+A trusted product bootstrap passes the expected product, verification keyring, native policy, and configured package paths relative to its canonical release root. Validate paths before opening a stream. Reject absolute paths, wrappers, NUL bytes, dot/dot-dot components, non-regular files, and symlink descendants below the configured canonical root. Validate containment by comparing path components. Operate in a trusted deployment directory. Local writers with control over that directory or the PHP process are outside the integrity boundary. Open read-only, verify the opened file type, and read at most the package cap plus one byte from the same handle. Authenticate and decode the resulting snapshot. Store decoded data in bounded request-local state and discard the encoded buffer. Bound total retained state across modules as well as per package, with a default of 32,768 decoded instructions and 4 MiB of raw constant string bytes per request. Persist no runtime cache for the first profile.
+
+Initialize the runtime and each configured module idempotently within a request. A repeated load with the same trusted entry returns the ready module. Failed loads publish no entry point. Trusted bootstrap can hold opaque handles and use only configured class/method entry points from the same module. Runtime errors carry stable codes such as `SPP_FORMAT`, `SPP_DIGEST`, `SPP_SIGNATURE`, `SPP_COMPATIBILITY`, `SPP_BYTECODE`, `SPP_NATIVE_UNAVAILABLE`, and `SPP_LIMIT`. Before package authentication, diagnostics use trusted product configuration and the executing PHP/runtime versions. After authentication, they may add package UUID, compiler version and build ID. The product failure handler logs and presents these structured diagnostics and explicitly approved public messages. PHP error display and stack traces are controlled by the host. Source locations stay in build diagnostics in the first profile.
+
+## Verification
+
+**First WordPress fixture.** `Sheyda\Spp\Fixture\LabelFilter` requires a nonempty prefix in its constructor. It registers an instance method as a two-argument filter and a captured static closure as a zero-argument action. The closure dispatches a native action carrying the captured prefix. The trusted product harness constructs one instance, calls `register`, exercises WordPress, then calls `unregister`. Both the original PHP implementation and the eventual VM implementation run the same assertions. The constructor's declared exception is exercised separately, before hook registration.
+
+Run the native oracle with a WordPress core directory and the desired PHP binary:
+
+```sh
+php tests/integration-wordpress/reference-poc.php /path/to/wordpress
+```
+
+The oracle exercises native priority and registration identity, two registered instances, weak string binding, extra argument slicing, reentrant filter invocation through the observer, zero-argument action handling, both removal APIs, and the empty-prefix exception. The signed version adds package verification and failure injection to the same scenarios. Phase 1 pins the upstream WordPress core fixture and its digest. Phase 5 pins the full-site WordPress/WooCommerce/Elementor combinations independently and records their own platform support.
+
+**CI matrix.** Produce the test SPB artifacts once using the locked compiler, a public test signing key, and fixed UUID/build metadata. Publish their SHA-256 digests in the build job. Each non-optional 64-bit PHP 8.0, 8.1, 8.2, 8.3, 8.4, and 8.5 job checks the same artifact bytes, lints the actual shipped files, and runs the entire reader, verifier, VM, bridge, limits, and differential suite. Test the shipped runtime without a Composer autoloader, release signing material, or shell invocation by runtime code. Include a job or subprocess where Sodium functions are disabled and verify startup fails closed. Include at least one web SAPI in release qualification in addition to CLI and run approved core hook fixtures on all six PHP jobs.
+
+**Release evidence.** Gate the declared compatibility range on observed test results. Publish the verified subset, platform requirements, stable diagnostics, and threat model. Record median and 95th percentile cold load/verification and warm protected hook execution, native baseline timings, peak memory, and the fixture and machine configuration. Review resource defaults on an installed WordPress fixture before a production release. Full-site lifecycle and dependency tests, parser/verifier fuzzing, and signing-key rotation exercises are separate acceptance gates.
+
+## Implementation and phase gates
+
+| Phase | Main files and work | Tests and acceptance | Compatibility, security, and performance |
+| --- | --- | --- | --- |
+| 0 · Decisions | `docs/ADR/`, `packages/test-fixtures/wordpress/`, `tests/integration-wordpress/reference-poc.php` | Approve the format, crypto, subset, bridge, platform constraints and PoC. Confirm the native oracle on available runtimes. | Review the wire layout and authentication order before implementation. |
+| 1 · Source analysis | `packages/compiler/`, build `composer.json` and lockfile, `tests/compiler/` | PHP-Parser front end and feature registry produce actionable errors. Positive and rejection fixtures cover every accepted syntax form. | Parse at the 8.0 feature baseline, validate namespace resolution and unsupported semantics, cap input size and AST work. |
+| 2 · IR and bytecode | `packages/compiler/`, `packages/format/`, `tools/spp-inspect`, `tests/compiler/` and verifier tests | IR, emitter, verifier and disassembler agree on golden bytes and reject invalid references, calls, branches and stack states. | Shared format code parses on PHP 8.0. Test signed integer and binary-string boundaries, canonical output and verifier work limits. |
+| 3 · Signed SPB | `packages/format/`, runtime package/crypto classes, package tools, `tests/fuzz/` | Golden fixture, RFC 8032 vector, mutation/truncation tests and malformed signed cases pass. | Test key separation and rotation, fail closed, bound byte reads and hash work across the matrix. |
+| 4 · VM | `packages/runtime/`, `tests/runtime/`, `tests/compatibility/` and CI | Every opcode, expected throw, runtime failure, and hard limit is exercised. Differential tests for the VM core pass on all six PHP versions. Test bridge opcodes through controlled dispatch fixtures until Phase 5. | Validate frame isolation and opcode/allocator budgets. Measure package decode and dispatch overhead. |
+| 5 · Native bridge | Runtime bridge, WordPress example, `tests/integration-wordpress/` | Native and signed PoCs agree. Full-site tests cover lifecycle, callback identity, and re-entry. Separate fixtures exercise supported WooCommerce and Elementor combinations. | Keep policy per product, exercise disabled capabilities and blocked re-entry after budget exhaustion, and measure callback overhead. |
+| 6 · Packaging | `tools/spp-build`, example product bootstrap and staging workflow | Build and install the example from release artifacts. The loader verifies using only shipped PHP and the trusted public keyring. | Check package allowlists, path handling, private build data exclusions, and unchanged public asset handling. |
+| 7 · Release | Release workflow, `tests/fuzz/`, performance and compatibility reports | Fuzz regression corpus, rotation, deployment, benchmarks, and all matrix jobs pass. | Tune bounded allocation defaults and record platform, dependencies, and measured overhead before publishing. |
