@@ -77,6 +77,17 @@ try {
     writeFixture($output . '/truncated.spb', substr($poc, 0, 24));
     writeFixture($output . '/golden.spb', file_get_contents($root . '/tests/package/golden.spb'));
 
+    // Authenticated packages must still declare only known imports and declare every call.
+    $unknownImport = $wp->sections;
+    $unknownImport['IMPT'] = substr_replace($unknownImport['IMPT'], pack('v', 65535), -2, 2);
+    $missingImport = $wp->sections;
+    unset($missingImport['IMPT']);
+    foreach (['unknown-import' => $unknownImport, 'missing-import' => $missingImport] as $name => $sections) {
+        [$header, $body] = Container::prepare(manifest($name), TEST_KEY, $sections, new Limits());
+        writeFixture($output . '/' . $name . '.spb',
+            $header . substr($body, 0, -64) . $signer->sign(Container::DOMAIN . $header));
+    }
+
     $duplicate = Opcode::encode(Opcode::CONST_, [0]) . Opcode::encode(Opcode::DUP)
         . Opcode::encode(Opcode::POP) . Opcode::encode(Opcode::RETURN_, [1]);
     $symbol = new Symbol(Symbol::FUNCTION_, 'Fixture\duplicate');

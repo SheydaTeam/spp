@@ -11,6 +11,13 @@ interface NativeDispatcher
     public function dispatch(int $capability, array $arguments): mixed;
 }
 
+interface RequestNativeDispatcher extends NativeDispatcher
+{
+    public function attach(Runtime $runtime): void;
+
+    public function close(): void;
+}
+
 /** Opaque tokens resolved only in the owning runtime's request registry. */
 final class CallbackHandle {}
 final class InstanceHandle {}

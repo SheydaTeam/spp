@@ -46,6 +46,9 @@ final class Runtime
         $this->limits = $limits ?? new ExecutionLimits();
         $this->packageLimits = $packageLimits ?? new Limits();
         $this->machine = new Machine($dispatcher);
+        if ($dispatcher instanceof RequestNativeDispatcher) {
+            $dispatcher->attach($this);
+        }
     }
 
     public function load(string $module): Manifest
@@ -105,10 +108,21 @@ final class Runtime
 
     public function lastInstructionCount(): int { return $this->lastInstructions; }
 
+    /** Charge a trusted request adapter for a native wrapper before it allocates one. */
+    public function reserveNativeCallback(): void
+    {
+        $this->ensureOpen();
+        $budget = $this->active ?? throw new RuntimeError(RuntimeError::ENTRY);
+        $budget->allocate(0, 1);
+    }
+
     public function close(): void
     {
         if ($this->active !== null || $this->loading !== []) {
             throw new RuntimeError(RuntimeError::ENTRY);
+        }
+        if ($this->dispatcher instanceof RequestNativeDispatcher) {
+            $this->dispatcher->close();
         }
         $this->closed = true;
         $this->loaded = [];

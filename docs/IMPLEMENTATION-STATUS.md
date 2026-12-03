@@ -12,6 +12,8 @@
 
 **Phase 4 · VM implementation and local matrix pass.** The pure-PHP runtime executes verified packages, including the signed reference with a controlled native dispatcher. All 24 approved opcodes are covered. Hosted CI remains unverified. [VM architecture](runtime/VM-ARCHITECTURE.md) · [Execution semantics](runtime/EXECUTION-SEMANTICS.md)
 
+**Phase 5 · Native bridge implemented for the approved SPB 1.0 profile.** Genuine WordPress hooks and the disposable installed-site fixture pass locally on PHP 8.0–8.5. General-purpose native PHP object operations require an approved capability contract. [Native imports](bridge/NATIVE-IMPORTS.md) · [WordPress hooks](bridge/WORDPRESS-HOOKS.md) · [Compatibility limitations](bridge/COMPATIBILITY-LIMITATIONS.md)
+
 ## Completed Phase 0 tasks
 
 - Inspected the working tree, source, dependencies, test infrastructure, conventions, CI configuration, and documentation. Audited all four baseline specifications together. [Architecture audit](architecture/ARCHITECTURE-AUDIT.md)
@@ -44,7 +46,12 @@ The project specifications and explicit user requirements set the baseline. They
 
 - The request runtime verifies and binds configured SPB exports before creating execution state. The VM uses the verified instruction streams, bounded call frames, and exact scalar and closed-list semantics. [VM architecture](runtime/VM-ARCHITECTURE.md)
 - The request owns instance and callback identities. Constructor failures deliver their approved exception without publishing an instance. Native re-entry shares the root execution budget. Checked errors expose stable codes and optional authenticated instruction coordinates. [Runtime limits](runtime/RESOURCE-LIMITS.md) · [Error model](runtime/ERROR-MODEL.md)
-- The signed reference passes with a controlled host dispatcher. Real WordPress capability handlers, typed wrappers, registration lifecycle, and installed product qualification remain later work. [Phase plan](IMPLEMENTATION-PLAN.md)
+- The signed reference passes with a controlled host dispatcher. Phase 5 adds the dispatcher for real WordPress hooks. [Phase plan](IMPLEMENTATION-PLAN.md)
+
+## Implemented Phase 5 components
+
+- The request-scoped dispatcher binds the approved capability IDs to fixed WordPress calls, checks trusted hook and callable policy, and retains stable wrapper identities for tracked registrations. Request close removes remaining registrations, including partial registrations. [Callable model](bridge/CALLABLE-MODEL.md)
+- The signed fixture exercises the protected method and closure through real WordPress dispatch. The installed native fixture calls exported protected logic from WordPress Options API, WooCommerce product, and Elementor widget workflows. [Test setup](bridge/WORDPRESS-HOOKS.md#run-the-integration-suites)
 
 ## Pending decisions and known risks
 
@@ -70,8 +77,10 @@ The project specifications and explicit user requirements set the baseline. They
 | Phase 3 signing and publication | `php tests/package/builder.php` passed on PHP 8.2.36, 8.3.6, 8.4.28, and 8.5.13. It checked deterministic builds, overlap and retirement of keys, signed malformed metadata and bytecode, the WordPress reference, and publication guards. The release CLI built and re-inspected a signed reference package. An independent wire serializer matched the binary golden, and OpenSSL verified its signature. |
 | Phase 4 execution | One signed fixture set built on PHP 8.5.13 passed all 24 opcode, native differential, signed controlled PoC, malformed package, and resource-limit checks on 64-bit PHP 8.0.30, 8.1.34, 8.2.36, 8.3.6, 8.4.28, and 8.5.13. The runner loaded without Composer and with native verification functions disabled. [Commands](runtime/VM-ARCHITECTURE.md) |
 | Phase 4 performance | The PHP 8.5.13 CLI fixture measured 18.13 ms median verification and load, 17.10 ms median cold call including load, and 2.99 µs mean warm call. Native PHP took 0.043 µs per call. [Method and results](runtime/RESOURCE-LIMITS.md#local-performance-baseline) |
+| Phase 5 signed and native WordPress hooks | Both PoC runners passed against WordPress 7.1.4 on 64-bit PHP 8.0.30, 8.1.34, 8.2.36, 8.3.6, 8.4.28, and 8.5.13. The signed runner reused one signed fixture set with native verification functions disabled. It checked disabled, missing, and unknown imports, signature rejection, callback identity, removal followed by dispatch, and request cleanup. [Commands](bridge/WORDPRESS-HOOKS.md#run-the-integration-suites) |
+| Phase 5 installed integration | The disposable MariaDB-backed site passed on the same six PHP builds with WordPress 7.1.4, WooCommerce 11.2.1, and Elementor 4.3.5. It covered real activation, the persisted Options API value, protected hooks, a WooCommerce product getter, Elementor widget registration and escaped rendering, shutdown cleanup, and deactivation across requests. The run used local dependency trees and the CLI SAPI. [Harness](../tests/integration-wordpress/run-site.sh) |
 | Hosted CI | GitHub returned 404 for workflow lookups on the Phase 1 and Phase 2 commits. The Phase 3 and Phase 4 workflows are configured. Hosted results remain unverified. [Phase 3 workflow](../.github/workflows/package.yml) · [Phase 4 workflow](../.github/workflows/runtime.yml) |
 
 ## Next recommended action
 
-Review the Phase 5 native bridge decisions before connecting the dispatcher interface to genuine WordPress hooks. Confirm the hosted workflow results when Actions access is available. [Implementation plan](IMPLEMENTATION-PLAN.md) · [Native bridge ADR](architecture/ADR/ADR-005-native-bridge-and-wordpress.md)
+Approve capability definitions for any additional native PHP operations required by the selected products. Pin the WordPress and plugin archives for reproducible hosted integration and web-SAPI qualification. [Implementation plan](IMPLEMENTATION-PLAN.md) · [Native bridge ADR](architecture/ADR/ADR-005-native-bridge-and-wordpress.md)

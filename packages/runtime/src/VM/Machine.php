@@ -369,6 +369,10 @@ final class Machine
         try {
             $resultValue = $this->dispatcher->dispatch($id, $args);
         } catch (RuntimeError $error) {
+            if ($error->errorCode() === RuntimeError::LIMIT) {
+                $budget->poison();
+                throw $error;
+            }
             $budget->check();
             throw $error;
         } catch (Throwable $error) {
