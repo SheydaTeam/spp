@@ -1,5 +1,9 @@
 {
     "require": {
-        "nikic/php-parser": "^5.10"
+        "php": ">=8.2",
+        "nikic/php-parser": "5.10.0"
+    },
+    "autoload": {
+        "classmap": ["../packages/compiler/src/"]
     }
 }

@@ -1,0 +1,323 @@
+<?php
+declare(strict_types=1);
+
+use Composer\InstalledVersions;
+use Spp\Compiler\Analysis\FeatureRegistry;
+use Spp\Compiler\Analysis\FeatureStatus;
+use Spp\Compiler\CompilationException;
+use Spp\Compiler\Compiler;
+use Spp\Compiler\Diagnostic;
+use Spp\Compiler\DiagnosticCode;
+use Spp\Compiler\IR;
+use Spp\Compiler\NativePolicy;
+use Spp\Compiler\Source\ParserAdapter;
+use Spp\Compiler\Source\SourceFile;
+
+$root = dirname(__DIR__, 2);
+require $root . '/Libs/vendor/autoload.php';
+
+$checks = 0;
+$compiler = new Compiler();
+$serializer = new IR\Serializer();
+
+function check(bool $test, string $message): void
+{
+    global $checks;
+    if (!$test) {
+        throw new RuntimeException($message);
+    }
+    ++$checks;
+}
+
+function source(string $body, string $path = 'source.php', string $namespace = 'Test'): SourceFile
+{
+    return new SourceFile($path, "<?php\ndeclare(strict_types=1);\nnamespace {$namespace};\n" . $body);
+}
+
+/** @param list<SourceFile> $sources @return non-empty-list<Diagnostic> */
+function rejects(array $sources, string $feature, ?DiagnosticCode $code = null, ?Compiler $compiler = null): array
+{
+    try {
+        ($compiler ?? new Compiler())->compile($sources);
+    } catch (CompilationException $exception) {
+        foreach ($exception->diagnostics as $diagnostic) {
+            if ($diagnostic->featureId === $feature && ($code === null || $diagnostic->code === $code)) {
+                check($diagnostic->severity === 'error' && $diagnostic->message !== '' && $diagnostic->explanation !== '',
+                    'A rejection has structured diagnostic fields for ' . $feature);
+                return $exception->diagnostics;
+            }
+        }
+        $features = array_map(static fn (Diagnostic $d): string => $d->featureId . ' ' . $d->code->value, $exception->diagnostics);
+        throw new RuntimeException('Expected ' . $feature . ' but got ' . implode(', ', $features));
+    }
+    throw new RuntimeException('Compilation should reject ' . $feature);
+}
+
+/** @param list<string> $nodes */
+function expectNodes(string $ir, array $nodes): void
+{
+    foreach ($nodes as $node) {
+        check(str_contains($ir, '"node": "' . $node . '"'), 'Expected IR node ' . $node);
+    }
+}
+
+function invalidIr(IR\Program $program, string $text): void
+{
+    try {
+        (new IR\Validator())->validate($program);
+    } catch (CompilationException $exception) {
+        check($exception->diagnostics[0]->code === DiagnosticCode::InvalidIr
+            && str_contains($exception->diagnostics[0]->message, $text), 'IR rejection should report ' . $text);
+        return;
+    }
+    throw new RuntimeException('IR validator should reject ' . $text);
+}
+
+function simpleIr(IR\Routine $routine): IR\Program
+{
+    return new IR\Program([new IR\Module($routine->location, 'Test', [], [$routine])]);
+}
+
+try {
+    check(InstalledVersions::getPrettyVersion('nikic/php-parser') === 'v5.10.0', 'PHP-Parser release is pinned');
+    check(ParserAdapter::SOURCE_VERSION === '8.0', 'Source language target is explicit');
+    $parser = new ParserAdapter();
+    $multi = new SourceFile('multi.php', <<<'SOURCE'
+<?php
+declare(strict_types=1);
+namespace North {
+    use function \add_action as hook;
+    function run(): void { hook('key', 'callback', 1, 0); }
+}
+namespace South {
+    use function \remove_action as hook;
+    function run(): void { hook('key', 'callback', 1); }
+}
+SOURCE);
+    $ast = $parser->normalize($parser->parse($multi));
+    $a = $ast->statements[1]->stmts[1]->stmts[0]->expr->name;
+    $b = $ast->statements[2]->stmts[1]->stmts[0]->expr->name;
+    check($a->toString() === 'hook' && $a->getAttribute('resolvedName')->toString() === 'add_action'
+        && $b->getAttribute('resolvedName')->toString() === 'remove_action', 'Resolver preserves original names and scopes imports per namespace block');
+    $errors = rejects([$multi], 'namespace', DiagnosticCode::Declaration);
+    check($errors[0]->location->startLine === 7 && $errors[0]->suggestion !== null, 'Second namespace gives a positioned correction');
+    $errors = rejects([source('function f( {', 'syntax.php')], 'source', DiagnosticCode::Syntax);
+    check($errors[0]->location->file === 'syntax.php' && $errors[0]->location->startLine === 4
+        && $errors[0]->location->startColumn === 13, 'Parser errors preserve file, line and byte column');
+    $crlf = new SourceFile('cr.php', "a\r\nb\rc");
+    $location = $crlf->range(3, 6);
+    check($location->startLine === 2 && $location->startColumn === 1
+        && $location->endLine === 3 && $location->endColumn === 2, 'Source ranges handle CRLF and lone CR');
+
+    $registry = new FeatureRegistry();
+    $statuses = array_map(static fn ($feature) => $feature->status, array_values($registry->all()));
+    foreach (FeatureStatus::cases() as $status) {
+        check(in_array($status, $statuses, true), 'Registry includes status ' . $status->value);
+    }
+    check($registry->forAst('Expr_AssignRef')->id === 'reference'
+        && $registry->forAst('Imaginary')->id === 'outside-profile', 'Registry lookup fails closed');
+
+    $pocCompiler = new Compiler(NativePolicy::wordPressReference());
+    $pocPath = 'packages/test-fixtures/wordpress/LabelFilter.php';
+    $poc = $pocCompiler->compileFiles($root, [$pocPath]);
+    $pocJson = $serializer->serialize($poc);
+    expectNodes($pocJson, [
+        'Module', 'ClassDeclaration', 'Routine', 'Property', 'Parameter', 'Block', 'Branch',
+        'ThrowInvalidArgument', 'StoreProperty', 'ClosureCreate', 'NativeCall', 'MethodCallback',
+        'PropertyRead', 'ReturnValue', 'Binary', 'LocalRead', 'Literal', 'Discard',
+    ]);
+    check(hash('sha256', $pocJson) === 'cc5debe6d08e65bdff3166626e33a675f20f9b41548bbb31ecbe336aa86674f6',
+        'Reference IR serialization matches the golden digest');
+    $class = $poc->modules[0]->declarations[0];
+    check($class->symbol === 'Sheyda\Spp\Fixture\LabelFilter'
+        && $class->properties[1]->callbackShape === IR\CallbackShape::Action, 'Properties preserve owner and callback shape');
+    $constructor = $class->methods[0];
+    check($constructor->closures[0]->captures[0]->name === 'prefix' && $constructor->locals === ['this', 'prefix'],
+        'The closure has a separate capture binding, and constructor slots are ordered');
+    $translation = $class->methods[3]->blocks[1]->terminator->value;
+    check($translation instanceof IR\Binary && $translation->operator === IR\Operator::Concat
+        && $translation->left->location->startLine === 38 && $translation->left->location->startColumn === 20,
+        'Concatenation retains source order and property byte span');
+    rejects([new SourceFile($pocPath, file_get_contents($root . '/' . $pocPath))], 'exception', DiagnosticCode::UnsupportedSemantics);
+
+    $a = source(<<<'SOURCE'
+use Different\Label as LocalLabel;
+use function Different\compute as aliased;
+function run(bool $flag): string {
+    $label = new LocalLabel('hi');
+    $value = aliased($flag);
+    return $label->ReAd($value);
+}
+SOURCE, 'a.php');
+    $b = source(<<<'SOURCE'
+final class Label {
+    private string $prefix;
+    public function __construct(string $prefix) { $this->prefix = $prefix; }
+    public function read(string $suffix): string { return $this->prefix . $suffix; }
+}
+function compute(bool $flag): string {
+    if ($flag) {
+        { $value = 'A'; }
+    } else {
+        $value = 'B';
+    }
+    return $value;
+}
+SOURCE, 'b.php', 'Different');
+    $program = $compiler->compile([$b, $a]);
+    $ir = $serializer->serialize($program);
+    expectNodes($ir, ['Import', 'ObjectCreate', 'MethodCall', 'FunctionCall', 'Jump', 'StoreLocal']);
+    check($ir === $serializer->serialize($compiler->compile([$a, $b])), 'IR serialization ignores selection order');
+    $ops = $program->modules[0]->declarations[0]->blocks[0]->operations;
+    check($ops[0]->value->class === 'Different\Label' && $ops[1]->value->target === 'Different\compute'
+        && $program->modules[0]->declarations[0]->blocks[0]->terminator->value->target === 'Different\Label::read',
+        'Class/function aliases and case-insensitive method dispatch keep canonical targets');
+
+    $native = $compiler->compileFiles($root, ['tests/compatibility/semantic-source.php']);
+    $nativeJson = $serializer->serialize($native);
+    expectNodes($nativeJson, ['ListValue', 'ListRead', 'FunctionCall', 'Binary', 'Literal']);
+    check(str_contains($nativeJson, '"value": -9223372036854775807') && str_contains($nativeJson, '"base64": "AP8="'),
+        'Signed integers and arbitrary bytes are preserved by serialization');
+    $values = $native->modules[0]->declarations[0];
+    $ret = $values->blocks[3]->terminator->value;
+    check($ret instanceof IR\ListValue && count($ret->items) === 9 && $ret->items[7]->operator === IR\Operator::Identical,
+        'IR models the ordered list and distinguishes strict identity from loose comparison');
+    $ignored = $values->blocks[3]->operations[3]->value;
+    check($ignored instanceof IR\FunctionCall && $ignored->type === IR\ValueType::Null,
+        'A void call yields PHP null at the expression site');
+
+    $explicitWp = source(<<<'SOURCE'
+use function \do_action as dispatch;
+function ok(string $v): void { dispatch('spp_poc_labels_refreshed', $v); }
+SOURCE);
+    check(str_contains($serializer->serialize($pocCompiler->compile([$explicitWp])), '"capability": "do_action"'),
+        'An explicit function alias can bind an authorized native import');
+    $filter = source(<<<'SOURCE'
+function filter(string $prefix): void {
+    \add_filter('gettext_spp-poc', static function (string $value, string $original) use ($prefix): string {
+        return $prefix . $value;
+    }, 10, 2);
+}
+SOURCE);
+    $filterRoutine = $pocCompiler->compile([$filter])->modules[0]->declarations[0];
+    check(IR\CallbackShape::of($filterRoutine->closures[0]->parameters, $filterRoutine->closures[0]->returnType)
+        === IR\CallbackShape::Filter, 'A directly passed static filter closure keeps its capture and wrapper signature');
+
+    $negative = [
+        ['outside-profile', "echo 'top';", DiagnosticCode::UnsupportedSyntax],
+        ['function', 'function f(): int { return missing(); }', DiagnosticCode::UnsupportedSemantics],
+        ['namespace', 'use function Outer\test as pick; use function Outer\other as PICK; function f(): void {}', DiagnosticCode::Declaration],
+        ['function', 'function f(): int { return F(); }', DiagnosticCode::UnsupportedSemantics],
+        ['type', 'function f(int $a = 1): int { return $a; }', DiagnosticCode::UnsupportedSyntax],
+        ['type', 'function f(int $a, string $a): void {}', DiagnosticCode::Declaration],
+        ['type', 'function f(int $a): int { return $a; } function g(): int { return f("1"); }', DiagnosticCode::UnsupportedSemantics],
+        ['function', 'function f(int $a): int { return $a; } function g(): int { return f(a: 1); }', DiagnosticCode::UnsupportedSyntax],
+        ['function', 'function f(): int { return 1; } function g(): int { return f(1); }', DiagnosticCode::UnsupportedSemantics],
+        ['operator', 'function f(): int { return 9223372036854775807 + 1; }', DiagnosticCode::UnsupportedSemantics],
+        ['operator', 'function f(int $v): int { return $v * 2; }', DiagnosticCode::UnsupportedSemantics],
+        ['operator', 'function f(): int { return 1; } function g(): int { return f() + f(); }', DiagnosticCode::UnsupportedSemantics],
+        ['literal.scalar', 'function f(): int { return 0o10; }', DiagnosticCode::UnsupportedSyntax],
+        ['other-literal', 'function f(): void { 2.1; }', DiagnosticCode::UnsupportedSyntax],
+        ['constant', 'function f(): void { SOME_CONSTANT; }', DiagnosticCode::UnsupportedSemantics],
+        ['flow', 'function f(): void { if (1) {} }', DiagnosticCode::UnsupportedSemantics],
+        ['flow', 'function f(bool $flag): int { if ($flag) { return 1; } }', DiagnosticCode::UnsupportedSemantics],
+        ['local', 'function f(bool $a): int { if ($a) { $b = 1; } return $b; }', DiagnosticCode::UnsupportedSemantics],
+        ['local', 'function f(bool $a): int { if ($a) { $b = 1; } else { $b = false; } return $b; }', DiagnosticCode::UnsupportedSemantics],
+        ['local', 'function f(): int { return $x = 1; }', DiagnosticCode::UnsupportedSyntax],
+        ['local', 'function f(): void { $_GET; }', DiagnosticCode::UnsupportedSemantics],
+        ['list', 'function f(): array { return ["1" => "a"]; }', DiagnosticCode::UnsupportedSyntax],
+        ['list', 'function f(): array { return [...[1]]; }', DiagnosticCode::UnsupportedSyntax],
+        ['list', 'function f(array $x): int { return $x[0]; }', DiagnosticCode::UnsupportedSemantics],
+        ['list', 'function f(): int { $x = [1]; return $x[-1]; }', DiagnosticCode::UnsupportedSemantics],
+        ['class', 'class A {}', DiagnosticCode::UnsupportedSyntax],
+        ['interface', 'interface A {}', DiagnosticCode::UnsupportedSyntax],
+        ['trait', 'final class A { use Something { Something::x as y; } public function __construct() {} }', DiagnosticCode::UnsupportedSyntax],
+        ['inheritance', 'final class A extends B { public function __construct() {} }', DiagnosticCode::UnsupportedSyntax],
+        ['method', 'final class A { public function __construct() {} private function f(): void {} }', DiagnosticCode::UnsupportedSyntax],
+        ['magic-method', 'final class A { public function __construct() {} public function __destruct() {} }', DiagnosticCode::UnsupportedSemantics],
+        ['constructor', 'final class A { private string $p; public function __construct(bool $a) { if ($a) { $this->p = ""; } } }', DiagnosticCode::UnsupportedSemantics],
+        ['constructor', 'function f(): void {} final class A { public function __construct() { f(); } }', DiagnosticCode::UnsupportedSemantics],
+        ['property', 'final class A { private string $p; public function __construct() { $this->p; $this->p = ""; } }', DiagnosticCode::UnsupportedSemantics],
+        ['property', 'final class A { private string $p = ""; public function __construct() {} }', DiagnosticCode::UnsupportedSyntax],
+        ['dynamic-property', 'final class A { public function __construct() { $this->typo = ""; } }', DiagnosticCode::UnsupportedSemantics],
+        ['static-member', 'final class A { public function __construct() {} public static function f(): void {} }', DiagnosticCode::UnsupportedSyntax],
+        ['closure', 'final class A { private \Closure $cb; public function __construct(int $v) { $this->cb = static function () use ($v): void {}; } }', DiagnosticCode::UnsupportedSemantics],
+        ['closure', 'final class A { private \Closure $cb; public function __construct(string $v, bool $f) { if ($f) { $this->cb = static function () use ($v): void {}; } else { $this->cb = static function (string $a, string $b) use ($v): string { return $v; }; } } }', DiagnosticCode::UnsupportedSemantics],
+        ['exception', 'function f(): void { throw new \InvalidArgumentException("x"); }', DiagnosticCode::UnsupportedSemantics],
+        ['exception-region', 'function f(): void { try {} finally {} }', DiagnosticCode::UnsupportedSyntax],
+        ['compound-type', 'function f(?string $v): void {}', DiagnosticCode::UnsupportedSyntax],
+        ['compound-type', 'function f(int|string $v): void {}', DiagnosticCode::UnsupportedSyntax],
+        ['loop', 'function f(): void { while (false) {} }', DiagnosticCode::UnsupportedSyntax],
+        ['selection', 'function f(): void { match (true) {true => false}; }', DiagnosticCode::UnsupportedSyntax],
+        ['selection', 'function f(): void { switch (true) {case false: break;} }', DiagnosticCode::UnsupportedSyntax],
+        ['arrow', 'function f(): void { fn(): bool => true; }', DiagnosticCode::UnsupportedSyntax],
+        ['reference', 'function f(string &$arg): void {}', DiagnosticCode::UnsupportedSyntax],
+        ['reference', 'function f(): void { $a = 1; $b =& $a; }', DiagnosticCode::UnsupportedSyntax],
+        ['reference', 'function f(string $v): void { static function () use (&$v): void {}; }', DiagnosticCode::UnsupportedSyntax],
+        ['anonymous-class', 'function f(): void { new class {}; }', DiagnosticCode::UnsupportedSyntax],
+        ['generator', 'function f(): void { yield 1; }', DiagnosticCode::UnsupportedSyntax],
+        ['attribute', '#[Example] function f(): void {}', DiagnosticCode::UnsupportedSyntax],
+        ['reflection', 'function f(): void { new \ReflectionFunction("x"); }', DiagnosticCode::UnsupportedSemantics],
+        ['dynamic-call', 'function f(string $f): void { $f(); }', DiagnosticCode::UnsupportedSyntax],
+        ['dynamic-call', 'function f(): void { \strlen(...); }', DiagnosticCode::UnsupportedSyntax],
+        ['dynamic-variable', 'function f(string $f): void { $$f; }', DiagnosticCode::UnsupportedSyntax],
+        ['outside-profile', 'function f(): int { return 1 / 2; }', DiagnosticCode::UnsupportedSyntax],
+    ];
+    foreach ($negative as [$feature, $body, $code]) {
+        rejects([source($body)], $feature, $code);
+    }
+    rejects([source('function f(): void { do_action("spp_poc_labels_refreshed", "x"); }')], 'function', null, $pocCompiler);
+    rejects([source('function f(): void { \do_action("wrong-hook", "x"); }')], 'native-import', null, $pocCompiler);
+    rejects([source('function f(): void { \add_action("spp_poc_refresh_labels", "wrong", 1, 0); }')], 'callback', null, $pocCompiler);
+    rejects([source('final class A { public function __construct(string $v) { throw new \InvalidArgumentException("The label prefix must be non-empty."); } } function f(): void { new A(""); }')], 'exception', null, $pocCompiler);
+    $pocContents = file_get_contents($root . '/' . $pocPath);
+    rejects([new SourceFile($pocPath, str_replace("'decorate'", "'DECORATE'", $pocContents))], 'callback', null, $pocCompiler);
+    rejects([new SourceFile($pocPath, str_replace('10, 2', '10, 1', $pocContents))], 'callback', null, $pocCompiler);
+    rejects([new SourceFile($pocPath, str_replace('$this->prefix .', '$this->Prefix .', $pocContents))], 'dynamic-property', null, $pocCompiler);
+
+    $errors = rejects([source(<<<'SOURCE'
+function bad(): void {
+    if (false) { while (false) {} }
+    return;
+    eval('throw new Exception;');
+    include 'untrusted.php';
+}
+SOURCE)], 'loop', DiagnosticCode::UnsupportedSyntax);
+    check(count($errors) >= 3 && in_array('source-execution', array_column($errors, 'featureId'), true),
+        'Recursive analysis reports independent failures in false and unreachable branches');
+    rejects([source('function f(): void {}', 'a.php'), source('function F(): void {}', 'b.php')],
+        'function', DiagnosticCode::Declaration);
+    rejects([new SourceFile('larger.php', str_repeat('X', 262_145))], 'source', DiagnosticCode::Limit);
+    try {
+        $compiler->compileFiles($root, ['../composer.json']);
+        throw new RuntimeException('Source loader should reject path traversal.');
+    } catch (CompilationException $failure) {
+        check($failure->diagnostics[0]->code === DiagnosticCode::Source, 'Source loader rejects a noncanonical path');
+    }
+
+    $result = $compiler->compile([source('function f(): bool { return true; }')]);
+    $routine = $result->modules[0]->declarations[0];
+    $loc = $routine->location;
+    invalidIr(simpleIr(new IR\Routine($loc, 'Test\f', IR\RoutineKind::Function, null, [], [], IR\ValueType::Bool, [],
+        [new IR\Block($loc, 0, [], new IR\Jump($loc, 0))], [])), 'later block');
+    invalidIr(simpleIr(new IR\Routine($loc, 'Test\f', IR\RoutineKind::Function, null, [], [], IR\ValueType::Bool, ['x'],
+        [new IR\Block($loc, 0, [], new IR\ReturnValue($loc, new IR\LocalRead($loc, IR\ValueType::Bool, 0)))], [])),
+        'Expression type or value proof');
+    invalidIr(simpleIr(new IR\Routine($loc, 'Test\f', IR\RoutineKind::Function, null, [], [], IR\ValueType::Bool, [],
+        [new IR\Block($loc, 0, [], new IR\ReturnValue($loc, new IR\FunctionCall($loc, IR\ValueType::Bool, 'Test\missing', [])))], [])),
+        'protected call target');
+    invalidIr(simpleIr(new IR\Routine($loc, 'Test\f', IR\RoutineKind::Function, null, [], [], IR\ValueType::Bool, [],
+        [new IR\Block($loc, 0, [], new IR\ReturnValue($loc, new IR\Literal($loc, 3)))], [])), 'Return type');
+
+    printf("PASS: %d Phase 1 compiler checks on PHP %s with PHP-Parser %s\n",
+        $checks, PHP_VERSION, InstalledVersions::getPrettyVersion('nikic/php-parser'));
+} catch (CompilationException $failure) {
+    foreach ($failure->diagnostics as $diagnostic) {
+        fprintf(STDERR, "%s %s:%d:%d [%s] %s\n", $diagnostic->code->value, $diagnostic->location->file,
+            $diagnostic->location->startLine, $diagnostic->location->startColumn, $diagnostic->featureId, $diagnostic->message);
+    }
+    exit(1);
+} catch (RuntimeException $failure) {
+    fwrite(STDERR, $failure->getMessage() . "\n");
+    exit(1);
+}

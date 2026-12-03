@@ -2,9 +2,11 @@
 
 ## Current phase and acceptance
 
-**Phase 0 · Architecture review pending.** The requested documentation is prepared. The implementation plan requires review and approval of Phase 0 decisions before Phase 1. The compiler, bytecode generator, signed package, runtime and VM are later phase work. [Implementation plan](IMPLEMENTATION-PLAN.md)
+**Phase 0 · Architecture review pending.** The architecture records retain their proposed status. [ADR index](architecture/ADR/README.md)
 
-**Phase 1 · Implementation blocked on architecture approval.** ADR 011 proposes the exact parser release, reconciles multi-namespace parsing with the proposed subset's one-namespace-per-file rule, and places validated IR in Phase 1. The existing Phase 0 prerequisite still applies. [Phase 1 compiler contract](architecture/ADR/ADR-011-phase-1-compiler-contract.md)
+**Phase 1 · Source-to-IR implementation and local matrix complete.** The compiler implements the proposed PoC profile. The hosted CI workflow and recorded architecture approval remain pending acceptance. [Compiler architecture](compiler/COMPILER-ARCHITECTURE.md) · [Phase 1 compiler contract](architecture/ADR/ADR-011-phase-1-compiler-contract.md)
+
+**Phase 2 · Awaiting the approved opcode and operand contract.** The generator, bytecode verifier, and disassembler remain pending. [Bytecode ADR](architecture/ADR/ADR-004-bytecode-and-validation.md)
 
 ## Completed Phase 0 tasks
 
@@ -16,6 +18,12 @@
 ## Approved architecture decisions
 
 The project specifications and explicit user requirements set the baseline. They require a PHP-only interpreter targeting PHP 8.0–8.5, a self-contained customer runtime, the versioned SPB contract, signed-package verification, and a controlled Native Bridge. Licensing remains the responsibility of the external product integration. The new Phase 0 ADRs are proposals awaiting review.
+
+## Implemented Phase 1 components
+
+- Compiler-only Composer manifest and lockfile in `Libs` pin PHP-Parser 5.10.0. The parser targets PHP 8.0, retains source ranges and lexical names, and reads selected PHP as data.
+- The feature registry and recursive analyzer reject unmapped or disallowed AST forms, check declarations and cross-file names, and verify initialization, type and value facts, call targets, and the WordPress policy.
+- The transformer returns deterministic typed IR with explicit forward blocks and terminators. The independent validator checks scope, flow, references, types, and policy from IR alone. [Feature registry](compiler/FEATURE-REGISTRY.md) · [IR contract](compiler/IR-SPEC.md) · [AST transformation](compiler/AST-TRANSFORMATION.md) · [Diagnostics](compiler/DIAGNOSTICS.md)
 
 ## Pending decisions and known risks
 
@@ -32,11 +40,13 @@ The project specifications and explicit user requirements set the baseline. They
 
 | Verification | Observed result |
 | --- | --- |
-| PHP lint | Existing fixture and runner passed on PHP 8.3.6 and 8.5.13. |
-| WordPress native reference | Reran the reference against the local WordPress 7.1.4 tree. Translation, isolated domain, callbacks, identity, removal, re-entry, and the declared exception passed on PHP 8.3.6 and 8.5.13. The reference class SHA-256 matched the PoC design. |
-| Signed runtime and full matrix | Pending implementation. There is no signed PoC or complete runtime suite. The host lacks target PHP 8.0, 8.1, 8.2, and 8.4 binaries in the inspected toolchain. |
-| Cryptography and performance | Bundled-provider, signed-format, fuzz and benchmark evidence remain pending. The earlier host Sodium vector check does not exercise the proposed bundled PHP verifier. |
+| Dependency installation | Clean Composer install resolved PHP-Parser 5.10.0. `composer audit --locked` reported no advisories. |
+| Compiler and IR | `php tests/compiler/run.php` passed 128 checks on 64-bit PHP 8.2.36, 8.3.6, 8.4.28, and 8.5.13. Checks include the WordPress reference IR digest, parser acceptance and rejection, linking, flow, and invalid IR. |
+| Native semantic fixtures | `php tests/compatibility/native.php` passed on 64-bit PHP 8.0.30, 8.1.34, 8.2.36, 8.3.6, 8.4.28, and 8.5.13. |
+| WordPress native reference | `php tests/integration-wordpress/reference-poc.php /var/www/html/wordpress` passed on the same six PHP builds against the local WordPress 7.1.4 tree. An approved upstream archive and digest are still needed for reproducible WordPress CI evidence. |
+| Hosted CI | Added the compiler and native compatibility jobs. The hosted run remains unverified. [Workflow](../.github/workflows/compiler.yml) |
+| Signed runtime, cryptography, performance | Bundled-provider, signed-format, VM, fuzz and benchmark evidence remain pending. |
 
 ## Next recommended action
 
-Record the Phase 0 review and resolve ADR 011, including the first PHP profile, namespace policy, parser pin, and integer-width assumption. After approval, create the compiler-only Composer manifest and lockfile, then use the pinned parser and analyzer registry to accept the reference class and reject unsupported AST fixtures with a file, range, and reason. [Architecture audit](architecture/ARCHITECTURE-AUDIT.md) · [ADR index](architecture/ADR/README.md) · [Phase 1 compiler contract](architecture/ADR/ADR-011-phase-1-compiler-contract.md)
+Record the Phase 0 and Phase 1 architecture review, then verify the hosted compiler and native jobs. Approve the opcode IDs, operand widths, descriptor layout, and verifier rules in ADR 004 before translating validated IR into bytecode. [Phase 1 compiler contract](architecture/ADR/ADR-011-phase-1-compiler-contract.md) · [Bytecode ADR](architecture/ADR/ADR-004-bytecode-and-validation.md)
