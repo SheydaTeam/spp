@@ -4,6 +4,8 @@
 
 **Phase 0 · Architecture review pending.** The requested documentation is prepared. The implementation plan requires review and approval of Phase 0 decisions before Phase 1. The compiler, bytecode generator, signed package, runtime and VM are later phase work. [Implementation plan](IMPLEMENTATION-PLAN.md)
 
+**Phase 1 · Implementation blocked on architecture approval.** ADR 011 proposes the exact parser release, reconciles multi-namespace parsing with the proposed subset's one-namespace-per-file rule, and places validated IR in Phase 1. The existing Phase 0 prerequisite still applies. [Phase 1 compiler contract](architecture/ADR/ADR-011-phase-1-compiler-contract.md)
+
 ## Completed Phase 0 tasks
 
 - Inspected the working tree, source, dependencies, test infrastructure, conventions, CI configuration, and documentation. Audited all four baseline specifications together. [Architecture audit](architecture/ARCHITECTURE-AUDIT.md)
@@ -31,10 +33,10 @@ The project specifications and explicit user requirements set the baseline. They
 | Verification | Observed result |
 | --- | --- |
 | PHP lint | Existing fixture and runner passed on PHP 8.3.6 and 8.5.13. |
-| WordPress native reference | Translation, isolated domain, callbacks, identity, removal, re-entry, and declared exception passed on WordPress 7.1.4 with PHP 8.3.6 and 8.5.13. |
+| WordPress native reference | Reran the reference against the local WordPress 7.1.4 tree. Translation, isolated domain, callbacks, identity, removal, re-entry, and the declared exception passed on PHP 8.3.6 and 8.5.13. The reference class SHA-256 matched the PoC design. |
 | Signed runtime and full matrix | Pending implementation. There is no signed PoC or complete runtime suite. The host lacks target PHP 8.0, 8.1, 8.2, and 8.4 binaries in the inspected toolchain. |
 | Cryptography and performance | Bundled-provider, signed-format, fuzz and benchmark evidence remain pending. The earlier host Sodium vector check does not exercise the proposed bundled PHP verifier. |
 
 ## Next recommended action
 
-Review the [architecture audit](architecture/ARCHITECTURE-AUDIT.md) and record the disposition of the [proposed ADRs](architecture/ADR/README.md), including the provider, integer-width assumption, and first PHP profile. After review and acceptance, the first Phase 1 change is a compiler-only Composer manifest and lockfile pinning a reviewed PHP-Parser release. Then use the pinned parser and analyzer registry to accept the exact reference class and reject the first unsupported AST fixture with a file, line, and reason. [Compiler dependency ADR](architecture/ADR/ADR-008-compiler-dependencies.md)
+Record the Phase 0 review and resolve ADR 011, including the first PHP profile, namespace policy, parser pin, and integer-width assumption. After approval, create the compiler-only Composer manifest and lockfile, then use the pinned parser and analyzer registry to accept the reference class and reject unsupported AST fixtures with a file, range, and reason. [Architecture audit](architecture/ARCHITECTURE-AUDIT.md) · [ADR index](architecture/ADR/README.md) · [Phase 1 compiler contract](architecture/ADR/ADR-011-phase-1-compiler-contract.md)

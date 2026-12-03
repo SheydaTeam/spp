@@ -1,6 +1,6 @@
 # SPP architecture decision records
 
-Every record below is **Proposed**. Mandatory requirements come from the project specifications and the Phase 0 assignment. A proposal becomes approved when the architecture review records the accepted decision and its conditions. [Implementation status](../../IMPLEMENTATION-STATUS.md)
+Every record below is **Proposed**. Mandatory requirements come from the project specifications and phase assignments. A proposal becomes approved when the architecture review records the accepted decision and its conditions. [Implementation status](../../IMPLEMENTATION-STATUS.md)
 
 | ADR | Proposed decision |
 | --- | --- |
@@ -14,5 +14,6 @@ Every record below is **Proposed**. Mandatory requirements come from the project
 | [008 · Compiler dependencies](ADR-008-compiler-dependencies.md) | Pin PHP-Parser and build tooling with Composer on the build side. |
 | [009 · Runtime packaging and autoloading](ADR-009-runtime-packaging.md) | Ship a self-contained PHP bundle with deterministic local loading. |
 | [010 · Diagnostics and source maps](ADR-010-diagnostics-and-source-maps.md) | Report stable runtime codes and resolve source mappings privately against the exact artifact. |
+| [011 · Phase 1 compiler contract](ADR-011-phase-1-compiler-contract.md) | Approve the PoC source profile, exact parser release, IR milestone, and compatibility evidence. |
 
 The [architecture audit](../ARCHITECTURE-AUDIT.md) explains the issues these records address. The [PHP subset](../PHP-SUBSET.md), [PoC design](../POC-DESIGN.md), and [test strategy](../TEST-STRATEGY.md) specify review and acceptance evidence.
