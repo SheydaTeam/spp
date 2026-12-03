@@ -48,7 +48,7 @@ Type IDs 7 (`EXCP`) and 9 (`SMAP`) are reserved for a later profile. Reject all 
 
 ## Signature input
 
-`SIGN` consists of 64 raw Ed25519 signature bytes. Its directory digest field consists of 32 zero bytes. All other directory digests are SHA-256 of the exact stored section bytes. Sign this exact concatenation using plain Ed25519 as supplied by Sodium's detached signing API:
+`SIGN` consists of 64 raw Ed25519 signature bytes. Its directory digest field consists of 32 zero bytes. All other directory digests are SHA-256 of the exact stored section bytes. The signing and verification providers use plain Ed25519 over this exact concatenation. [Signing and verification providers](0002-signing-and-key-rotation.md)
 
 ```text
 ASCII("Sheyda PHP Protector SPB signature v1") || 0x00 || file[0:headerLength]
