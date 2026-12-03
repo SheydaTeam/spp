@@ -14,7 +14,7 @@ Initialize the runtime and each configured module idempotently within a request.
 
 ## Verification
 
-**First WordPress fixture.** `Sheyda\Spp\Fixture\LabelFilter` requires a nonempty prefix in its constructor. It registers an instance method as a two-argument filter and a captured static closure as a zero-argument action. The closure dispatches a native action carrying the captured prefix. The trusted product harness constructs one instance, calls `register`, exercises WordPress, then calls `unregister`. Both the original PHP implementation and the eventual VM implementation run the same assertions. The constructor's declared exception is exercised separately, before hook registration.
+**First WordPress fixture.** An inventory plugin adds a configurable storefront prefix to its translated `Inventory` label. `Sheyda\Spp\Fixture\LabelFilter` takes the prefix as a constructor argument. It registers a two-argument callback on `gettext_spp-poc`, and WordPress supplies the translated and original labels through `translate()`. The callback uses the original label to decide when to decorate the translation. Other labels and text domains retain their normal translations. A zero-argument refresh action invokes a captured static closure, which emits the prefix through a native WordPress action. The harness exercises registration, refresh, and removal through WordPress. An empty prefix triggers the declared constructor exception before registration. [Reference class](../../packages/test-fixtures/wordpress/LabelFilter.php)
 
 Run the native oracle with a WordPress core directory and the desired PHP binary:
 
@@ -22,7 +22,22 @@ Run the native oracle with a WordPress core directory and the desired PHP binary
 php tests/integration-wordpress/reference-poc.php /path/to/wordpress
 ```
 
-The oracle exercises native priority and registration identity, two registered instances, weak string binding, extra argument slicing, reentrant filter invocation through the observer, zero-argument action handling, both removal APIs, and the empty-prefix exception. The signed version adds package verification and failure injection to the same scenarios. Phase 1 pins the upstream WordPress core fixture and its digest. Phase 5 pins the full-site WordPress/WooCommerce/Elementor combinations independently and records their own platform support.
+The native reference tests domain isolation, translation preservation, filter order, registration identity across two instances, weak string binding, re-entry through a native observer, both removal APIs, and the empty-prefix exception. It invokes the core translation and hook APIs with an in-memory translation catalog. The signed version must pass the same scenarios with the VM-backed class and add package verification and failure cases. Phase 1 pins the upstream WordPress core fixture and its digest. Phase 5 pins the full-site WordPress/WooCommerce/Elementor combinations independently and records their own platform support.
+
+### First end-to-end acceptance
+
+| Stage | Required evidence |
+| --- | --- |
+| 1 · Parse PHP | The compiler parses the reference class using the real PHP parser and preserves source locations for diagnostics. |
+| 2 · Validate supported PHP | The analyzer accepts each construct under the documented subset and rejects an unsupported change with a file, line, and reason. |
+| 3 · Transform to SPP IR | The IR represents construction, property initialization, both callback forms, the selective label branch, the constructor exception, and the declared native calls. |
+| 4 · Generate bytecode | The emitted code and descriptors pass the structural verifier. Repeated emission from the same input produces the same bytes. |
+| 5 · Build SPB | The package builder emits one signed test `.spb` under the frozen format and records its SHA-256 digest. |
+| 6 · Load the SPB | The distributed runtime loads that artifact using the trusted public keyring, validates the signed contents and binds the imports. Modified artifacts fail before any protected hook is registered. |
+| 7 · Execute the VM | The VM constructs the class and executes its protected methods and callbacks with bounded frames and request-scoped state. |
+| 8 · Exercise WordPress | Native WordPress calls traverse the Native Bridge and produce the same translated values, action observations, removal behavior, and expected exception as the reference. |
+
+Build the signed PoC once and use those same bytes in the PHP 8.0, 8.1, 8.2, 8.3, 8.4, and 8.5 jobs. The milestone passes when all six jobs satisfy the end-to-end assertions. Expand the subset in later increments when each new feature has a defined PHP semantic contract, lowering and runtime behavior, rejection cases, and differential coverage.
 
 **CI matrix.** Produce the test SPB artifacts once using the locked compiler, a public test signing key, and fixed UUID/build metadata. Publish their SHA-256 digests in the build job. Required PHP 8.0, 8.1, 8.2, 8.3, 8.4, and 8.5 jobs check the same artifact bytes, lint the actual shipped files, and run the complete runtime suite, including bridge and differential tests. Run the release archive in an isolated PHP configuration without customer-side Composer or native crypto providers. Assert that the Sodium and OpenSSL verification facilities are unavailable in the isolated test environment. `php -n` by itself can leave compiled-in extensions available. Valid packages must still verify and run, while corrupted packages must be rejected. Test failure separately with the bundled verifier unavailable. Include at least one web SAPI in release qualification in addition to CLI and run approved core hook fixtures on all six PHP jobs.
 

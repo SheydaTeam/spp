@@ -16,24 +16,28 @@ final class LabelFilter
 
         $this->prefix = $prefix;
         $this->onRefresh = static function () use ($prefix): void {
-            \do_action('spp_poc_observed', $prefix);
+            \do_action('spp_poc_labels_refreshed', $prefix);
         };
     }
 
     public function register(): void
     {
-        \add_filter('spp_poc_label', [$this, 'decorate'], 10, 2);
-        \add_action('spp_poc_refresh', $this->onRefresh, 10, 0);
+        \add_filter('gettext_spp-poc', [$this, 'decorate'], 10, 2);
+        \add_action('spp_poc_refresh_labels', $this->onRefresh, 10, 0);
     }
 
     public function unregister(): void
     {
-        \remove_filter('spp_poc_label', [$this, 'decorate'], 10);
-        \remove_action('spp_poc_refresh', $this->onRefresh, 10);
+        \remove_filter('gettext_spp-poc', [$this, 'decorate'], 10);
+        \remove_action('spp_poc_refresh_labels', $this->onRefresh, 10);
     }
 
-    public function decorate(string $label, string $suffix): string
+    public function decorate(string $translated, string $original): string
     {
-        return $this->prefix . $label . $suffix;
+        if ($original === 'Inventory') {
+            return $this->prefix . $translated;
+        }
+
+        return $translated;
     }
 }
