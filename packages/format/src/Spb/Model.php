@@ -222,8 +222,11 @@ final class Section
 
 final class Keyring
 {
+    /** @var array<string, string> */
+    private array $keys = [];
+
     /** @param array<string, string> $keys Trusted key IDs to raw 32-byte public keys. */
-    public function __construct(private string $productId, private array $keys)
+    public function __construct(private string $productId, array $keys)
     {
         Identifier::check($productId);
         if ($keys === [] || count($keys) > 8) {
@@ -234,6 +237,7 @@ final class Keyring
             if (!is_string($key) || strlen($key) !== 32) {
                 throw new PackageError(PackageError::SIGNATURE, 'Invalid trusted public key.');
             }
+            $this->keys[$id] = $key;
         }
     }
 

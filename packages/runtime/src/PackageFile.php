@@ -25,7 +25,8 @@ final class PackageFile
                 self::fail();
             }
         }
-        if (!is_file($path)) {
+        $before = @lstat($path);
+        if ($before === false || ($before['mode'] & 0170000) !== 0100000) {
             self::fail();
         }
         $stream = @fopen($path, 'rb');
@@ -35,7 +36,8 @@ final class PackageFile
         $limit = ($limits ?? new Limits())->package();
         try {
             $stat = fstat($stream);
-            if ($stat === false || ($stat['mode'] & 0170000) !== 0100000) {
+            if ($stat === false || ($stat['mode'] & 0170000) !== 0100000
+                || $before['dev'] !== $stat['dev'] || $before['ino'] !== $stat['ino']) {
                 self::fail();
             }
             if ($stat['size'] > $limit) {
@@ -47,6 +49,11 @@ final class PackageFile
             }
             if (strlen($bytes) > $limit) {
                 throw new PackageError(PackageError::LIMIT, 'Package exceeds the snapshot size limit.');
+            }
+            $after = fstat($stream);
+            if ($after === false || strlen($bytes) !== $stat['size'] || $after['size'] !== $stat['size']
+                || $after['mtime'] !== $stat['mtime'] || $after['ctime'] !== $stat['ctime']) {
+                self::fail();
             }
             return $bytes;
         } finally {

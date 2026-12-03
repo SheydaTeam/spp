@@ -68,7 +68,7 @@ define('WP_ENVIRONMENT_TYPE', 'local');
 define('SPP_TEST_REPO', getenv('SPP_TEST_REPO'));
 define('SPP_TEST_PACKAGES', getenv('SPP_TEST_PACKAGES'));
 if (getenv('SPP_TEST_RELEASE_SHA256')) {
-    define('SPP_LABELS_AUTOLOAD', SPP_TEST_REPO . '/packages/runtime/autoload.php');
+    define('SPP_LABELS_AUTOLOAD', getenv('SPP_TEST_RUNTIME_AUTOLOAD') ?: SPP_TEST_REPO . '/packages/runtime/autoload.php');
     define('SPP_LABELS_PUBLIC_KEYS', [
         'test-rfc8032' => hex2bin('d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a'),
     ]);
@@ -106,5 +106,16 @@ done
 if [[ -n ${SPP_TEST_RELEASE:-} ]]; then
     for step in activate exercise inactive; do
         "$php_bin" -d memory_limit=512M "$repo/tests/build/wordpress-site.php" "$step" "$site"
+        if [[ "$step" == activate && -n ${SPP_TEST_WEB_PHP:-} ]]; then
+            response=$(SPP_TEST_SITE="$site" REQUEST_METHOD=GET REQUEST_URI=/ HTTP_HOST=spp.test \
+                REDIRECT_STATUS=200 SCRIPT_FILENAME="$repo/tests/release/wordpress-web.php" \
+                "$SPP_TEST_WEB_PHP" -q -d memory_limit=512M)
+            body=${response#*$'\r\n\r\n'}
+            if [[ "$body" != "PASS: installed reference WordPress CGI request" ]]; then
+                echo 'The installed reference CGI request failed.' >&2
+                exit 1
+            fi
+            printf '%s\n' "$body"
+        fi
     done
 fi

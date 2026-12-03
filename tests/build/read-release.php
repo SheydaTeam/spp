@@ -15,7 +15,8 @@ if ($argc < 2 || $argc > 3) {
     exit(2);
 }
 $root = dirname(__DIR__, 2);
-require $root . '/packages/runtime/autoload.php';
+$autoload = getenv('SPP_TEST_RUNTIME_AUTOLOAD') ?: $root . '/packages/runtime/autoload.php';
+require $autoload;
 require $root . '/tests/package/fixtures.php';
 
 function checkRelease(bool $condition, string $message): void
@@ -54,7 +55,7 @@ if ($argc === 3) {
         require ABSPATH . 'wp-includes/' . $file;
     }
     $l10n['spp-poc'] = new NOOP_Translations();
-    define('SPP_LABELS_AUTOLOAD', $root . '/packages/runtime/autoload.php');
+    define('SPP_LABELS_AUTOLOAD', $autoload);
     define('SPP_LABELS_PUBLIC_KEYS', [TEST_KEY => hex2bin(TEST_PUBLIC)]);
     define('SPP_LABELS_SHA256', $verified->sha256());
     require $reference . '/spp-labels.php';

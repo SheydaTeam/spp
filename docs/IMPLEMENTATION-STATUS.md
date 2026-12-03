@@ -16,6 +16,8 @@
 
 **Phase 6 · READY.** The maintainer confirmed the hosted PHP matrix passed for the Phase 6 push. The installed WordPress reference plugin passed locally on PHP 8.3.6 and 8.5.13. [Build API](build/BUILD-API.md) · [Product integration](build/PRODUCT-INTEGRATION.md) · [CLI and CI](build/CLI-AND-CI.md)
 
+**Phase 7 · Production release BLOCKED.** Hardening, bounded robustness checks, release artifact inspection, and reference performance measurements are implemented. The Phase 7 standalone and installed suites passed locally on PHP 8.3.6 and 8.5.13, including a web-SAPI check via PHP 8.3 CGI. The remaining matrix, production product qualification, and agreed performance thresholds are open. [Security review](security/SECURITY-REVIEW.md) · [Release checklist](release/RELEASE-CHECKLIST.md)
+
 ## Completed Phase 0 tasks
 
 - Inspected the working tree, source, dependencies, test infrastructure, conventions, CI configuration, and documentation. Audited all four baseline specifications together. [Architecture audit](architecture/ARCHITECTURE-AUDIT.md)
@@ -68,7 +70,7 @@ The project specifications and explicit user requirements set the baseline. They
 | Platform | The Phase 1 and bytecode profiles are approved for 64-bit PHP. Choose release patch floors and a pinned WordPress archive for hosted fixture runs. |
 | Runtime and product boundaries | Freeze bundle namespace isolation, artifact binding, hook failure cleanup, diagnostic exposure, and the representative Sheyda plugin, theme, WooCommerce and Elementor workflows during the responsible phases. |
 | Security limits | The unmodified runtime can detect unauthorized package modification. Host administrators control runtime code, trust anchors, and observation. Native calls can change WordPress state before failure, and PHP cannot guarantee a diagnostic after host termination or memory exhaustion. |
-| Performance | The CLI fixture establishes a local baseline. Release thresholds and measurements with representative installed applications remain open. |
+| Performance | Phase 7 measured compiler, package verification and actual WordPress core hook dispatch. Release thresholds and measurements with representative installed applications remain open. |
 
 ## Test status
 
@@ -90,8 +92,11 @@ The project specifications and explicit user requirements set the baseline. They
 | Phase 6 build and runtime | The API and CLI build tests, runtime release execution, and real WordPress 7.1.4 hook tests passed on PHP 8.3.6 and 8.5.13. Runtime verification ran without Composer or native crypto verification. The API tests covered cross-file linkage, deterministic bytes and reports, signer and verifier failures, key rotation, publication failure and unchanged assets. [Commands](build/CLI-AND-CI.md) |
 | Phase 6 installed integration | The built reference plugin activated, ran its signed filter and closure, cleaned up at shutdown, and deactivated on both PHP 8.3.6 and 8.5.13 in disposable WordPress 7.1.4 sites. The separate Sheyda Wallet selection test rejected a production PHP class outside the supported subset and verified its selected CSS digest. [Product integration](build/PRODUCT-INTEGRATION.md) |
 | Phase 6 hosted CI | The maintainer confirmed that the workflow passed for the Phase 6 push on `main` (`a596de7`). The workflow builds on PHP 8.2–8.5 and verifies and runs the signed fixtures on PHP 8.0–8.5. [Phase 6 workflow](../.github/workflows/build.yml) |
+| Phase 7 robustness and runtime | PHP 8.3.6 and 8.5.13 passed the compiler, binary robustness, verified package, full VM and isolated release checks. Each runtime passed 1,424 malformed package cases with native verification functions disabled. The deployed runtime failed closed without the bundled provider. [Robustness results](security/FUZZING-RESULTS.md) |
+| Phase 7 installed reference | WordPress 7.1.4 with WooCommerce 11.2.1 and Elementor 4.3.5 passed the disposable-site suites on PHP 8.3.6 and 8.5.13 using the audited reference deployment. PHP 8.3 CGI also passed the protected filter and closure request. [Release checklist](release/RELEASE-CHECKLIST.md) |
+| Phase 7 performance | Median cold protected hook request took 18.10 ms on PHP 8.3.6 and 19.00 ms on PHP 8.5.13. Median warm hook request took 41.06 and 39.29 µs. Ed25519 verification dominated the cold path. [Measurements and raw data](performance/BENCHMARKS.md) |
 | Hosted CI for Phases 1–4 | GitHub returned 404 for workflow lookups on the Phase 1 and Phase 2 commits. The Phase 3 and Phase 4 workflows are configured. Their hosted results remain unverified. [Phase 3 workflow](../.github/workflows/package.yml) · [Phase 4 workflow](../.github/workflows/runtime.yml) |
 
 ## Next recommended action
 
-Begin Phase 7 hardening and release qualification. Product rollout also requires product-specific capability review and pinned dependencies for hosted or web-SAPI integration. [Implementation plan](IMPLEMENTATION-PLAN.md#11-phase-7-----hardening-and-release)
+Run the Phase 7 hosted matrix and complete the installed checks using pinned dependency trees. Select versioned production products for qualification, agree workload thresholds, and approve the final deployment and key-management evidence before release. [Qualification workflow](../.github/workflows/release.yml) · [Release checklist](release/RELEASE-CHECKLIST.md)
