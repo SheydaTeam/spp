@@ -2,11 +2,13 @@
 
 ## Current phase and acceptance
 
-**Phase 0 · Architecture decisions for later milestones remain in review.** ADR 011 and the Phase 2 scope of ADR 004 have been approved. [ADR index](architecture/ADR/README.md)
+**Phase 0 · Architecture decisions for later milestones remain in review.** ADR 001 and ADR 002 govern SPB 1.0. ADR 011 and the Phase 2 scope of ADR 004 govern the compiler. [ADR index](architecture/ADR/README.md)
 
 **Phase 1 · Source-to-IR implementation and local matrix pass.** ADR 011 records approval of the compiler contract. Hosted CI remains unverified. [Compiler architecture](compiler/COMPILER-ARCHITECTURE.md) · [Phase 1 compiler contract](architecture/ADR/ADR-011-phase-1-compiler-contract.md)
 
 **Phase 2 · Complete against the local acceptance criteria.** The version 1.0 generator, verifier, and disassembler passed the applicable PHP 8.0–8.5 checks. Hosted CI remains unverified. [Bytecode ADR](architecture/ADR/ADR-004-bytecode-and-validation.md) · [Verifier and command usage](bytecode/VERIFIER.md)
+
+**Phase 3 · SPB package implementation and local matrix pass.** The signed package builder, bounded reader, structural validator, and inspection CLI are implemented. The runtime verifier pins Sodium Compat v1.25.1. SPB 1.0 stores signed plaintext bytecode. Hosted CI remains unverified. [SPB format](package/SPB-FORMAT.md) · [Signing workflow](package/SIGNING-WORKFLOW.md)
 
 ## Completed Phase 0 tasks
 
@@ -29,14 +31,17 @@ The project specifications and explicit user requirements set the baseline. They
 
 - The compiler independently validates the IR, assigns deterministic pool and descriptor indexes, emits instruction streams, resolves forward labels, and attaches private source ranges. [Operand encoding](bytecode/OPERAND-ENCODING.md)
 - The PHP 8.0-compatible format package decodes all 24 approved opcodes and verifies the raw sections, references, calls, instruction boundaries, stack joins, initialization, callback proofs, constructor throws, and work limits. [Opcode reference](bytecode/OPCODE-REFERENCE.md) · [Stack effects](bytecode/STACK-EFFECTS.md)
-- The build CLI writes verified raw section files and disassembles them with symbolic operands and optional private source locations. SPB container assembly and VM execution remain future milestones. [Verifier and command usage](bytecode/VERIFIER.md)
+- The build CLI writes verified raw section files and disassembles them with symbolic operands and optional private source locations. [Verifier and command usage](bytecode/VERIFIER.md)
+
+## Implemented Phase 3 components
+
+- The shared format encoder and reader implement the signed header, bounded directory, manifest mirrors, SHA-256 digests, and mandatory Ed25519 verification. Compatibility and bytecode checks use authenticated data. [Validation errors](package/VALIDATION-ERRORS.md)
+- The runtime reads configured regular files as bounded snapshots and uses product-scoped keyrings with the independently loaded pure-PHP verifier. The release signer takes a private key stream. Publication reopens and verifies the staged bytes before making a new file visible. [Key management](package/KEY-MANAGEMENT.md) · [Signing workflow](package/SIGNING-WORKFLOW.md)
 
 ## Pending decisions and known risks
 
 | Review item | Remaining decision or risk |
 | --- | --- |
-| Container and signing | Review the exact SPB header, directory, authenticated bytes, and verification order for Phase 3. |
-| Ed25519 verification | Select and approve a maintained PHP provider and isolated verification path. Verify compatibility and dependency isolation across PHP 8.0–8.5. [Signing ADR](architecture/ADR/ADR-002-signing-and-key-rotation.md) |
 | Platform | The Phase 1 and bytecode profiles are approved for 64-bit PHP. Choose release patch floors and a pinned WordPress archive for hosted fixture runs. |
 | Runtime and product boundaries | Freeze bundle namespace isolation, artifact binding, hook failure cleanup, diagnostic exposure, and the representative Sheyda plugin, theme, WooCommerce and Elementor workflows during the responsible phases. |
 | Security limits | The unmodified runtime can detect unauthorized package modification. Host administrators control runtime code, trust anchors, and observation. Native calls can change WordPress state before failure, and PHP cannot guarantee a diagnostic after host termination or memory exhaustion. |
@@ -53,9 +58,11 @@ The project specifications and explicit user requirements set the baseline. They
 | Phase 2 generator and disassembler | `php tests/bytecode/compiler.php` passed on 64-bit PHP 8.2.36, 8.3.6, 8.4.28, and 8.5.13. Checks cover deterministic bytes, descriptors, label patching, binary strings, private source map round trip, and golden disassembly. |
 | Phase 2 format and verifier | `php tests/bytecode/format.php <artifact-directories>` passed on the same six PHP builds as the native fixtures. PHP 8.5.13 built the three shared artifact directories once. Every PHP version verified those same bytes and ran the opcode, frame, instruction count, work budget, and malformed-section checks. |
 | Phase 2 developer CLI | Built the WordPress reference and compared its CLI disassembly byte for byte with the checked golden listing. [Golden disassembly](../tests/bytecode/golden/wordpress.txt) |
-| Hosted CI | GitHub returned 404 for workflow lookups on the Phase 1 and Phase 2 commits. Hosted results remain unverified. [Phase 1 workflow](../.github/workflows/compiler.yml) · [Phase 2 workflow](../.github/workflows/bytecode.yml) |
-| Signed runtime, cryptography, performance | Bundled-provider, signed-format, VM, fuzz and benchmark evidence remain pending. |
+| Phase 3 package reader | `php tests/package/reader.php --no-native` with native crypto functions disabled passed on 64-bit PHP 8.0.30, 8.1.34, 8.2.36, 8.3.6, 8.4.28, and 8.5.13. Each run checked RFC 8032 vectors, the same golden SPB, and 1,424 truncation and mutation cases, plus targeted failures. |
+| Phase 3 signing and publication | `php tests/package/builder.php` passed on PHP 8.2.36, 8.3.6, 8.4.28, and 8.5.13. It checked deterministic builds, overlap and retirement of keys, signed malformed metadata and bytecode, the WordPress reference, and publication guards. The release CLI built and re-inspected a signed reference package. An independent wire serializer matched the binary golden, and OpenSSL verified its signature. |
+| Hosted CI | GitHub returned 404 for workflow lookups on the Phase 1 and Phase 2 commits. The Phase 3 workflow is configured. Hosted results remain unverified. [Phase 1 workflow](../.github/workflows/compiler.yml) · [Phase 2 workflow](../.github/workflows/bytecode.yml) · [Phase 3 workflow](../.github/workflows/package.yml) |
+| VM and release qualification | VM execution, installed product qualification, and performance benchmarks remain pending. |
 
 ## Next recommended action
 
-Confirm the hosted compiler, native, and format jobs. Review and approve the SPB container and signing decisions before starting Phase 3. [SPB container](architecture/ADR/ADR-001-spb-container.md) · [Signing and key rotation](architecture/ADR/ADR-002-signing-and-key-rotation.md)
+Review the Phase 4 runtime and VM decisions before connecting verified package output to execution. Confirm the hosted workflow results when Actions access is available. [Implementation plan](IMPLEMENTATION-PLAN.md) · [Phase 3 workflow](../.github/workflows/package.yml)

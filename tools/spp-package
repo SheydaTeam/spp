@@ -1,0 +1,130 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+
+use Spp\Compiler\Bytecode\ArtifactDirectory;
+use Spp\Compiler\NativePolicy;
+use Spp\Compiler\Package\PackageBuilder;
+use Spp\Compiler\Package\Publisher;
+use Spp\Compiler\Package\SodiumReleaseSigner;
+use Spp\Format\Spb\Keyring;
+use Spp\Format\Spb\Manifest;
+use Spp\Format\Spb\PackageError;
+use Spp\Format\Spb\PackageReader;
+use Spp\Format\Spb\Range;
+use Spp\Format\Spb\ReadContext;
+use Spp\Format\Spb\Uuid;
+use Spp\Format\Spb\VerifiedPackage;
+use Spp\Format\Spb\Version;
+use Spp\Runtime\Crypto\PurePhpEd25519;
+use Spp\Runtime\PackageFile;
+
+require dirname(__DIR__) . '/packages/runtime/autoload.php';
+require dirname(__DIR__) . '/Libs/vendor/autoload.php';
+
+function stringField(array $config, string $name): string
+{
+    if (!is_string($config[$name] ?? null)) {
+        throw new PackageError(PackageError::FORMAT, 'A required string field is missing from trusted configuration.');
+    }
+    return $config[$name];
+}
+
+function config(string $path): array
+{
+    if (!is_file($path) || str_contains($path, '://')) {
+        throw new PackageError(PackageError::IO, 'Trusted configuration must be a local file.');
+    }
+    $json = @file_get_contents($path, false, null, 0, 65_537);
+    if ($json === false || strlen($json) > 65_536) {
+        throw new PackageError(PackageError::IO, 'Could not read bounded trusted configuration.');
+    }
+    try {
+        $config = json_decode($json, true, 16, JSON_THROW_ON_ERROR);
+    } catch (JsonException $error) {
+        $config = null;
+    }
+    if (!is_array($config) || !is_array($config['keys'] ?? null)) {
+        throw new PackageError(PackageError::FORMAT, 'Trusted configuration requires a public key map.');
+    }
+    return $config;
+}
+
+function summary(VerifiedPackage $package): void
+{
+    $manifest = $package->manifest();
+    echo json_encode([
+        'format' => '1.0',
+        'productId' => $manifest->productId(),
+        'packageUuid' => Uuid::format($manifest->uuid()),
+        'keyId' => $package->keyId(),
+        'sha256' => $package->sha256(),
+        'compilerVersion' => (string) $manifest->compiler(),
+        'buildId' => $manifest->buildId(),
+        'php' => [(string) $manifest->php()->minimum(), (string) $manifest->php()->maximum()],
+        'runtime' => [(string) $manifest->runtime()->minimum(), (string) $manifest->runtime()->maximum()],
+        'sections' => $package->sectionSizes(),
+        'functions' => count($package->module()->module->functions),
+    ], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR), "\n";
+}
+
+$args = array_slice($argv, 1);
+$policy = new NativePolicy();
+if (($args[0] ?? null) === '--wordpress-reference') {
+    array_shift($args);
+    $policy = NativePolicy::wordPressReference();
+}
+if (count($args) !== 4 || !in_array($args[0], ['build', 'inspect'], true)) {
+    fwrite(STDERR, "Usage:\n  spp-package [--wordpress-reference] build <bytecode-dir> <new-output.spb> <trusted.json> < raw-key-stream\n"
+        . "  spp-package [--wordpress-reference] inspect <trusted-root> <relative-file.spb> <trusted.json>\n");
+    exit(2);
+}
+
+try {
+    [$command, $source, $destination, $configPath] = $args;
+    $config = config($configPath);
+    $publicKeys = [];
+    foreach ($config['keys'] as $id => $hex) {
+        if (!is_string($hex) || !preg_match('/\A[0-9a-fA-F]{64}\z/D', $hex)) {
+            throw new PackageError(PackageError::SIGNATURE, 'Trusted configuration needs 32-byte public keys in hex.');
+        }
+        $publicKeys[$id] = hex2bin($hex);
+    }
+    $keys = new Keyring(stringField($config, 'productId'), $publicKeys);
+    $runtime = Version::parse(stringField($config, 'runtimeVersion'));
+    $reader = new PackageReader(new PurePhpEd25519());
+    if ($command === 'inspect') {
+        $context = new ReadContext($keys, $runtime, null, $policy->bytecodePolicy());
+        summary($reader->read(PackageFile::snapshot($source, $destination), $context));
+        exit(0);
+    }
+
+    $settings = $config['build'] ?? null;
+    if (!is_array($settings)) {
+        throw new PackageError(PackageError::FORMAT, 'Build settings are missing from trusted configuration.');
+    }
+    $phpMin = Version::parse(stringField($settings, 'phpMin'));
+    $manifest = new Manifest(
+        $keys->productId(),
+        array_key_exists('uuid', $settings) ? Uuid::parse(stringField($settings, 'uuid')) : Uuid::generate(),
+        new Range(Version::parse(stringField($settings, 'runtimeMin')), Version::parse(stringField($settings, 'runtimeMax'))),
+        Range::php($phpMin, Version::parse(stringField($settings, 'phpMax'))),
+        Version::parse(stringField($settings, 'compilerVersion')),
+        stringField($settings, 'buildId'),
+    );
+    $context = new ReadContext($keys, $runtime, $phpMin, $policy->bytecodePolicy());
+    $bytecode = (new ArtifactDirectory())->read($source);
+    $signer = SodiumReleaseSigner::fromStream(STDIN);
+    try {
+        $bytes = (new PackageBuilder($reader))->build($bytecode->sections, $manifest, stringField($settings, 'keyId'), $signer, $context);
+    } finally {
+        $signer->close();
+    }
+    summary((new Publisher($reader))->publish($destination, $bytes, $context));
+} catch (PackageError $error) {
+    fwrite(STDERR, $error->errorCode() . ' ' . $error->getMessage() . "\n");
+    exit(1);
+} catch (Throwable $error) {
+    fwrite(STDERR, "SPP_PACKAGE_IO The package command could not complete.\n");
+    exit(1);
+}

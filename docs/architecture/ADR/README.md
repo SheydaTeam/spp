@@ -1,6 +1,6 @@
 # SPP architecture decision records
 
-Each record states its approval status and scope. ADR 004 and ADR 011 are approved for the compiler milestones. The other records remain proposed. [Implementation status](../../IMPLEMENTATION-STATUS.md)
+Each record states its approval status and scope. ADR 001 and ADR 002 govern SPB 1.0. ADR 004 and ADR 011 are approved for the compiler milestones. [Implementation status](../../IMPLEMENTATION-STATUS.md)
 
 | ADR | Decision |
 | --- | --- |

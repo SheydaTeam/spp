@@ -1,6 +1,6 @@
 # ADR-002 · Signing, key distribution, and encryption
 
-**Status** · Proposed
+**Status** · Approved on 2026-12-03. This decision covers product keyrings, rotation, compromise response, and signed plaintext SPB 1.0. The project owner delegated selection of the pinned verifier described below.
 
 ## Context
 
@@ -36,19 +36,17 @@ Benchmark the bundled provider and charge verification work once per configured 
 
 ## Compatibility implications
 
-Check the exact provider bundle without Sodium or OpenSSL on every PHP minor. The candidate and its integration are still under review.
+The scoped provider is compatible with the approved 64-bit PHP 8.0–8.5 profile. The runtime tests disable callable native Sodium and OpenSSL functions on every PHP minor.
 
 ## Consequences
 
-The signing representation stays provider-independent. Provider selection, isolation, security review, and compatibility evidence are required before approving this decision.
+The signing representation stays provider-independent. Provider changes require revisiting the pinned sources, isolation, advisories, and compatibility evidence.
 
 ## Provider and signing details
 
 Use Ed25519 for package signatures and PHP's built-in `hash()` for SHA-256. Hash is part of the PHP 8 baseline. Release tooling may use ext-sodium's `sodium_crypto_sign_detached()` on the canonical message. The distributed verifier must validate the same raw signature using a bundled, reviewed PHP implementation and the configured 32-byte public key. Keep the runtime path independent of ext-sodium, OpenSSL, FFI, and shared native libraries. A failure to initialize the bundled provider or complete verification stops loading. [PHP Hash documentation](https://www.php.net/manual/en/hash.installation.php)
 
-Evaluate `paragonie/sodium_compat` 1.x as a provider candidate. Its manifest includes PHP 8.0 and its detached verifier has a PHP path. The public wrapper may delegate to an installed extension, so review a scoped integration that uses the PHP path without changing process-wide settings or installing global polyfills. Pin the provider release and its required PHP sources in the build, include its license in the shipped runtime, and test the exact bundled files. Provider approval requires checking its security support and verifying the selected path on PHP 8.0–8.5. [Candidate manifest](https://github.com/paragonie/sodium_compat/blob/v1.25.0/composer.json) · [Detached verification implementation](https://github.com/paragonie/sodium_compat/blob/v1.25.0/src/Compat.php)
-
-The 2.x dependency line requires PHP 8.1 or newer. The 1.x verification path needs review for dependency scoping, security support, and canonical Ed25519 behavior. If a supported isolated path is unavailable, evaluate another maintained pure PHP verifier such as the internal engine in phpseclib. Evaluate key parsing, provider state, package size, and interoperability with build-side Sodium for any candidate. [Sodium Compat package metadata](https://packagist.org/packages/paragonie/sodium_compat) · [phpseclib engine source](https://github.com/phpseclib/phpseclib/blob/3.0/phpseclib/Crypt/Common/AsymmetricKey.php)
+The runtime verifier pins the maintained PHP 8.0-compatible Sodium Compat v1.25.1 at commit `9f6b94ba8c26e0a76ca25068437377058ca6c6d0`. The bundled ISC-licensed subset implements upstream detached Ed25519 verification. SPP prefixes the loaded classes and exception names with a provider-version-specific prefix, supplies a private multiplication state flag, and restores that flag after each call. A fixed allowlist loads the required verification files. The adapter calls the pure-PHP core directly. It leaves the upstream facade, automatic native dispatch, and global polyfills unloaded. [Pinned upstream release](https://github.com/paragonie/sodium_compat/releases/tag/v1.25.1) · [Bundled sources and license](../../../packages/runtime/vendor/sodium-compat-1.25.1/UPSTREAM.md)
 
 Verify the provider against RFC 8032 known-answer vectors and the SPB golden fixture. Exercise a changed message, malformed signatures and public keys, and signatures from a different key. Test the same files where native crypto functions are absent. Report an unavailable provider as `SPP_CRYPTO_UNAVAILABLE` and an invalid signature as `SPP_SIGNATURE`.
 

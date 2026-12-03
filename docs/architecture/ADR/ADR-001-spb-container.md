@@ -1,6 +1,6 @@
 # ADR-001 · SPB container and verification
 
-**Status** · Proposed
+**Status** · Approved on 2026-12-03. The reader order below governs SPB 1.0.
 
 ## Context
 

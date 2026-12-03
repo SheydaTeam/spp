@@ -7,3 +7,6 @@ require_once __DIR__ . '/src/Opcode.php';
 require_once __DIR__ . '/src/ModuleCodec.php';
 require_once __DIR__ . '/src/ValueProof.php';
 require_once __DIR__ . '/src/Verifier.php';
+require_once __DIR__ . '/src/Spb/Model.php';
+require_once __DIR__ . '/src/Spb/Container.php';
+require_once __DIR__ . '/src/Spb/PackageReader.php';

@@ -28,6 +28,8 @@ implementations must not guess.
 
 ## 3. SPB outer container
 
+The approved SPB 1.0 wire contract is [ADR 001](architecture/ADR/ADR-001-spb-container.md#container-profile). It stores the signature in the final `SIGN` section. The table below describes the conceptual fields.
+
 Conceptual header fields:
 
   -----------------------------------------------------------------------
@@ -63,8 +65,8 @@ Conceptual header fields:
   Signing key ID          length-prefixed UTF-8   Selects trusted public
                                                   key
 
-  Signature               Ed25519 signature bytes Covers canonical
-                                                  package representation
+  Signature envelope      Final SIGN section      Ed25519 signature over
+                                                  the canonical header
   -----------------------------------------------------------------------
 
 All integers use network byte order (big-endian). Lengths and offsets

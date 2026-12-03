@@ -84,14 +84,17 @@ Runtime initialization must be idempotent within a PHP request.
 
 ## 5. Package verification pipeline
 
-Required order: 1. Read bounded header. 2. Validate magic, format
-version, header length, and flags. 3. Validate section directory bounds
-and section count. 4. Validate product/runtime/PHP compatibility
-metadata. 5. Calculate section digests. 6. Verify Ed25519 signature over
-the canonical representation. 7. Validate section structure, symbol
-indexes, instruction boundaries, and branch targets. 8. Decrypt sections
-only if encryption is enabled and the approved key strategy is
-available. 9. Create execution context and run the selected entry point.
+1. Obtain a bounded snapshot. Validate the magic, format version,
+   canonical header, flags, and directory bounds.
+2. Look up the key ID in the trusted product keyring. Verify the stored
+   SHA-256 digests and the Ed25519 signature over the canonical header.
+3. Compare the authenticated product ID, validate the signed manifest
+   and its mirror fields, then check the PHP and runtime ranges.
+4. Validate all bytecode sections and native imports against trusted
+   policy. Return the verified package only after these checks succeed.
+5. In the VM phase, create the execution context and run the selected entry point.
+
+SPB 1.0 stores plaintext bytecode. [Approved reader order](architecture/ADR/ADR-001-spb-container.md#reader-order)
 
 Never execute partially verified bytecode. Never trust unverified
 metadata to allocate unbounded memory or choose arbitrary files.
