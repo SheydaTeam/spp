@@ -14,7 +14,7 @@
 
 **Phase 5 · Native bridge implemented for the approved SPB 1.0 profile.** Genuine WordPress hooks and the disposable installed-site fixture pass locally on PHP 8.0–8.5. General-purpose native PHP object operations require an approved capability contract. [Native imports](bridge/NATIVE-IMPORTS.md) · [WordPress hooks](bridge/WORDPRESS-HOOKS.md) · [Compatibility limitations](bridge/COMPATIBILITY-LIMITATIONS.md)
 
-**Phase 6 · Build API and product release pipeline implemented. Acceptance blocked on the PHP matrix.** The build and runtime release suites and the installed reference plugin passed on PHP 8.3.6 and 8.5.13. PHP 8.2 and 8.4 build checks and PHP 8.0, 8.1, 8.2 and 8.4 runtime checks remain unverified. Downloads for those interpreters failed, and the hosted workflow has not run. [Build API](build/BUILD-API.md) · [Product integration](build/PRODUCT-INTEGRATION.md) · [CLI and CI](build/CLI-AND-CI.md)
+**Phase 6 · READY.** The maintainer confirmed the hosted PHP matrix passed for the Phase 6 push. The installed WordPress reference plugin passed locally on PHP 8.3.6 and 8.5.13. [Build API](build/BUILD-API.md) · [Product integration](build/PRODUCT-INTEGRATION.md) · [CLI and CI](build/CLI-AND-CI.md)
 
 ## Completed Phase 0 tasks
 
@@ -89,8 +89,9 @@ The project specifications and explicit user requirements set the baseline. They
 | Phase 5 installed integration | The disposable MariaDB-backed site passed on the same six PHP builds with WordPress 7.1.4, WooCommerce 11.2.1, and Elementor 4.3.5. It covered real activation, the persisted Options API value, protected hooks, a WooCommerce product getter, Elementor widget registration and escaped rendering, shutdown cleanup, and deactivation across requests. The run used local dependency trees and the CLI SAPI. [Harness](../tests/integration-wordpress/run-site.sh) |
 | Phase 6 build and runtime | The API and CLI build tests, runtime release execution, and real WordPress 7.1.4 hook tests passed on PHP 8.3.6 and 8.5.13. Runtime verification ran without Composer or native crypto verification. The API tests covered cross-file linkage, deterministic bytes and reports, signer and verifier failures, key rotation, publication failure and unchanged assets. [Commands](build/CLI-AND-CI.md) |
 | Phase 6 installed integration | The built reference plugin activated, ran its signed filter and closure, cleaned up at shutdown, and deactivated on both PHP 8.3.6 and 8.5.13 in disposable WordPress 7.1.4 sites. The separate Sheyda Wallet selection test rejected a production PHP class outside the supported subset and verified its selected CSS digest. [Product integration](build/PRODUCT-INTEGRATION.md) |
-| Hosted CI | GitHub returned 404 for workflow lookups on the Phase 1 and Phase 2 commits. The Phase 3 and Phase 4 workflows are configured. Hosted results remain unverified. [Phase 3 workflow](../.github/workflows/package.yml) · [Phase 4 workflow](../.github/workflows/runtime.yml) |
+| Phase 6 hosted CI | The maintainer confirmed that the workflow passed for the Phase 6 push on `main` (`a596de7`). The workflow builds on PHP 8.2–8.5 and verifies and runs the signed fixtures on PHP 8.0–8.5. [Phase 6 workflow](../.github/workflows/build.yml) |
+| Hosted CI for Phases 1–4 | GitHub returned 404 for workflow lookups on the Phase 1 and Phase 2 commits. The Phase 3 and Phase 4 workflows are configured. Their hosted results remain unverified. [Phase 3 workflow](../.github/workflows/package.yml) · [Phase 4 workflow](../.github/workflows/runtime.yml) |
 
 ## Next recommended action
 
-Run the configured Phase 6 matrix and record all build and runtime jobs. Product rollout also requires product-specific capability review and pinned dependencies for hosted or web-SAPI integration. [Phase 6 workflow](../.github/workflows/build.yml) · [Implementation plan](IMPLEMENTATION-PLAN.md)
+Begin Phase 7 hardening and release qualification. Product rollout also requires product-specific capability review and pinned dependencies for hosted or web-SAPI integration. [Implementation plan](IMPLEMENTATION-PLAN.md#11-phase-7-----hardening-and-release)
