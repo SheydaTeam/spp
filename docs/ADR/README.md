@@ -13,9 +13,11 @@ These proposals apply to the first signed WordPress proof of concept. The larger
 
 ## Specification gaps and proposed resolutions
 
+The unified review records source requirements, proposed resolutions, and the decisions still needed at each milestone. [Specification review](SPECIFICATION-REVIEW.md)
+
 | Baseline | Decision needed |
 | --- | --- |
-| The bytecode draft lists a header signature field and a `SIGN` section. `CONST` also exceeds four characters. | Store the signature once in `SIGN`. Use numeric section identifiers and fix the one exception to the digest rule for `SIGN`. |
+| The bytecode draft lists a header signature field and a `SIGN` section. The section mnemonics have no defined wire encoding. | Store the signature once in `SIGN`. Use numeric section identifiers and fix the one exception to the digest rule for `SIGN`. |
 | Both header and `META` describe the product, package, compatibility, and format. | Define header fields as the binary authority, specify the required `META` mirror, and reject disagreement before loading code. |
 | The runtime draft places compatibility checks before signature verification. The trust model bars acting on unverified metadata. | Perform structural checks on the bounded header up front. Report compatibility and include package-supplied identifiers in diagnostics after authentication. |
 | The build plan calls for both random package UUIDs and reproducibility. | Generate a UUID by default. Allow release builds to supply a fixed UUID and build identifier for byte-for-byte reproduction. |
