@@ -10,6 +10,7 @@ These proposals apply to the first signed WordPress proof of concept. The larger
 | [004 · Bytecode and static validation](0004-bytecode-and-validation.md) | Define the first instruction encoding, sections, verifier, and execution limits. |
 | [005 · Native imports and WordPress](0005-native-bridge-and-wordpress.md) | Bind signed imports to product policy and preserve WordPress callback identity, arguments, and results. |
 | [006 · Compatibility and acceptance](0006-compatibility-and-acceptance.md) | Run the complete runtime suite on PHP 8.0–8.5 with identical signed artifact bytes and verify self-contained deployment. |
+| [007 · Component boundaries and dependency direction](0007-component-boundaries.md) | Assign the compiler, format, runtime, bridge, tooling, and test responsibilities and define the handoffs between them. |
 
 ## Specification gaps and proposed resolutions
 
