@@ -36,6 +36,11 @@ final class Symbol
     public function __construct(public int $kind, public string $name)
     {
     }
+
+    public static function fold(string $name): string
+    {
+        return strtr($name, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz');
+    }
 }
 
 final class PropertyDescriptor

@@ -85,7 +85,7 @@ final class Verifier
         $names = [];
         foreach ($this->module->symbols as $symbol) {
             $this->need($this->validName($symbol), 'Invalid symbol kind or qualified name.');
-            $key = $symbol->kind . ':' . ($symbol->kind === Symbol::PROPERTY ? $symbol->name : strtolower($symbol->name));
+            $key = $symbol->kind . ':' . ($symbol->kind === Symbol::PROPERTY ? $symbol->name : Symbol::fold($symbol->name));
             $this->need(!isset($names[$key]), 'Duplicate symbol name.');
             $names[$key] = true;
         }
@@ -138,7 +138,7 @@ final class Verifier
                 $this->need($function->captures === [], 'Only closures can declare captures.');
                 if ($owner !== null) {
                     $prefix = $this->module->symbols[$owner->symbol]->name . '::';
-                    $method = strtolower(substr($name, strlen($prefix)));
+                    $method = Symbol::fold(substr($name, strlen($prefix)));
                     $this->need(str_starts_with($name, $prefix), 'Method symbol has the wrong owner.');
                     if ($function->flags === FunctionDescriptor::CONSTRUCTOR) {
                         $this->need($method === '__construct' && $owner->constructor === $index && $function->result === Type::VOID,

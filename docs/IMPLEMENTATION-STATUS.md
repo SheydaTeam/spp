@@ -10,6 +10,8 @@
 
 **Phase 3 · SPB package implementation and local matrix pass.** The signed package builder, bounded reader, structural validator, and inspection CLI are implemented. The runtime verifier pins Sodium Compat v1.25.1. SPB 1.0 stores signed plaintext bytecode. Hosted CI remains unverified. [SPB format](package/SPB-FORMAT.md) · [Signing workflow](package/SIGNING-WORKFLOW.md)
 
+**Phase 4 · VM implementation and local matrix pass.** The pure-PHP runtime executes verified packages, including the signed reference with a controlled native dispatcher. All 24 approved opcodes are covered. Hosted CI remains unverified. [VM architecture](runtime/VM-ARCHITECTURE.md) · [Execution semantics](runtime/EXECUTION-SEMANTICS.md)
+
 ## Completed Phase 0 tasks
 
 - Inspected the working tree, source, dependencies, test infrastructure, conventions, CI configuration, and documentation. Audited all four baseline specifications together. [Architecture audit](architecture/ARCHITECTURE-AUDIT.md)
@@ -38,6 +40,12 @@ The project specifications and explicit user requirements set the baseline. They
 - The shared format encoder and reader implement the signed header, bounded directory, manifest mirrors, SHA-256 digests, and mandatory Ed25519 verification. Compatibility and bytecode checks use authenticated data. [Validation errors](package/VALIDATION-ERRORS.md)
 - The runtime reads configured regular files as bounded snapshots and uses product-scoped keyrings with the independently loaded pure-PHP verifier. The release signer takes a private key stream. Publication reopens and verifies the staged bytes before making a new file visible. [Key management](package/KEY-MANAGEMENT.md) · [Signing workflow](package/SIGNING-WORKFLOW.md)
 
+## Implemented Phase 4 components
+
+- The request runtime verifies and binds configured SPB exports before creating execution state. The VM uses the verified instruction streams, bounded call frames, and exact scalar and closed-list semantics. [VM architecture](runtime/VM-ARCHITECTURE.md)
+- The request owns instance and callback identities. Constructor failures deliver their approved exception without publishing an instance. Native re-entry shares the root execution budget. Checked errors expose stable codes and optional authenticated instruction coordinates. [Runtime limits](runtime/RESOURCE-LIMITS.md) · [Error model](runtime/ERROR-MODEL.md)
+- The signed reference passes with a controlled host dispatcher. Real WordPress capability handlers, typed wrappers, registration lifecycle, and installed product qualification remain later work. [Phase plan](IMPLEMENTATION-PLAN.md)
+
 ## Pending decisions and known risks
 
 | Review item | Remaining decision or risk |
@@ -45,7 +53,7 @@ The project specifications and explicit user requirements set the baseline. They
 | Platform | The Phase 1 and bytecode profiles are approved for 64-bit PHP. Choose release patch floors and a pinned WordPress archive for hosted fixture runs. |
 | Runtime and product boundaries | Freeze bundle namespace isolation, artifact binding, hook failure cleanup, diagnostic exposure, and the representative Sheyda plugin, theme, WooCommerce and Elementor workflows during the responsible phases. |
 | Security limits | The unmodified runtime can detect unauthorized package modification. Host administrators control runtime code, trust anchors, and observation. Native calls can change WordPress state before failure, and PHP cannot guarantee a diagnostic after host termination or memory exhaustion. |
-| Performance | Measure the bundled verifier and bounded decode/dispatch behavior on representative workloads. Establish release thresholds for latency and memory against the native baseline. |
+| Performance | The CLI fixture establishes a local baseline. Release thresholds and measurements with representative installed applications remain open. |
 
 ## Test status
 
@@ -60,9 +68,10 @@ The project specifications and explicit user requirements set the baseline. They
 | Phase 2 developer CLI | Built the WordPress reference and compared its CLI disassembly byte for byte with the checked golden listing. [Golden disassembly](../tests/bytecode/golden/wordpress.txt) |
 | Phase 3 package reader | `php tests/package/reader.php --no-native` with native crypto functions disabled passed on 64-bit PHP 8.0.30, 8.1.34, 8.2.36, 8.3.6, 8.4.28, and 8.5.13. Each run checked RFC 8032 vectors, the same golden SPB, and 1,424 truncation and mutation cases, plus targeted failures. |
 | Phase 3 signing and publication | `php tests/package/builder.php` passed on PHP 8.2.36, 8.3.6, 8.4.28, and 8.5.13. It checked deterministic builds, overlap and retirement of keys, signed malformed metadata and bytecode, the WordPress reference, and publication guards. The release CLI built and re-inspected a signed reference package. An independent wire serializer matched the binary golden, and OpenSSL verified its signature. |
-| Hosted CI | GitHub returned 404 for workflow lookups on the Phase 1 and Phase 2 commits. The Phase 3 workflow is configured. Hosted results remain unverified. [Phase 1 workflow](../.github/workflows/compiler.yml) · [Phase 2 workflow](../.github/workflows/bytecode.yml) · [Phase 3 workflow](../.github/workflows/package.yml) |
-| VM and release qualification | VM execution, installed product qualification, and performance benchmarks remain pending. |
+| Phase 4 execution | One signed fixture set built on PHP 8.5.13 passed all 24 opcode, native differential, signed controlled PoC, malformed package, and resource-limit checks on 64-bit PHP 8.0.30, 8.1.34, 8.2.36, 8.3.6, 8.4.28, and 8.5.13. The runner loaded without Composer and with native verification functions disabled. [Commands](runtime/VM-ARCHITECTURE.md) |
+| Phase 4 performance | The PHP 8.5.13 CLI fixture measured 18.13 ms median verification and load, 17.10 ms median cold call including load, and 2.99 µs mean warm call. Native PHP took 0.043 µs per call. [Method and results](runtime/RESOURCE-LIMITS.md#local-performance-baseline) |
+| Hosted CI | GitHub returned 404 for workflow lookups on the Phase 1 and Phase 2 commits. The Phase 3 and Phase 4 workflows are configured. Hosted results remain unverified. [Phase 3 workflow](../.github/workflows/package.yml) · [Phase 4 workflow](../.github/workflows/runtime.yml) |
 
 ## Next recommended action
 
-Review the Phase 4 runtime and VM decisions before connecting verified package output to execution. Confirm the hosted workflow results when Actions access is available. [Implementation plan](IMPLEMENTATION-PLAN.md) · [Phase 3 workflow](../.github/workflows/package.yml)
+Review the Phase 5 native bridge decisions before connecting the dispatcher interface to genuine WordPress hooks. Confirm the hosted workflow results when Actions access is available. [Implementation plan](IMPLEMENTATION-PLAN.md) · [Native bridge ADR](architecture/ADR/ADR-005-native-bridge-and-wordpress.md)
