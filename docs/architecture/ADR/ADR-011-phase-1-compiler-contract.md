@@ -1,6 +1,6 @@
 # ADR-011 · Phase 1 compiler contract
 
-**Status** · Proposed
+**Status** · Approved on 2026-12-03. The approval covers the source profile, namespace policy, parser pin, IR milestone, and 64-bit first profile.
 
 ## Context
 
@@ -24,4 +24,4 @@ Phase 1 requires an approved source subset and an exact PHP-Parser release. ADR 
 
 The narrow profile gives the first compiler a fixed acceptance target and limits the proof obligations for each feature. Legal PHP outside the profile fails with an actionable build diagnostic. Phase 1 tests must cover every accepted form, unsupported nodes in dead source, the exact reference class, deterministic IR, and the native baseline on each target minor. Source parsing and analysis operate on bounded inputs as data. Only the separate test harness executes vetted native fixtures. Build diagnostics retain product-relative locations and present structured errors without internal traces.
 
-Architecture review must record approval of the Phase 0 prerequisites and the decision in this ADR before compiler implementation starts. Approval should explicitly confirm the namespace restriction and 64-bit PoC scope.
+The implementation status records the local and hosted verification evidence separately. [Implementation status](../../IMPLEMENTATION-STATUS.md)

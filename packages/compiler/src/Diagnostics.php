@@ -15,6 +15,7 @@ enum DiagnosticCode: string
     case UnsupportedSemantics = 'SPP_C_UNSUPPORTED_SEMANTICS';
     case Declaration = 'SPP_C_DECLARATION';
     case InvalidIr = 'SPP_C_IR';
+    case Bytecode = 'SPP_C_BYTECODE';
     case Internal = 'SPP_C_INTERNAL';
 }
 

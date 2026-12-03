@@ -1,0 +1,103 @@
+SPP bytecode 1.0
+CONST 152 bytes
+SYMB 345 bytes
+CLAS 16 bytes
+FUNC 96 bytes
+CODE 170 bytes
+IMPT 14 bytes
+
+constant #0 string ""
+constant #1 string "The label prefix must be non-empty."
+constant #2 string "spp_poc_labels_refreshed"
+constant #3 string "gettext_spp-poc"
+constant #4 int 10
+constant #5 int 2
+constant #6 string "spp_poc_refresh_labels"
+constant #7 int 0
+constant #8 string "Inventory"
+symbol #0 Sheyda\Spp\Fixture\LabelFilter [1]
+symbol #1 Sheyda\Spp\Fixture\LabelFilter::prefix [4]
+symbol #2 Sheyda\Spp\Fixture\LabelFilter::onRefresh [4]
+symbol #3 Sheyda\Spp\Fixture\LabelFilter::__construct [3]
+symbol #4 Sheyda\Spp\Fixture\LabelFilter::__construct#0 [5]
+symbol #5 Sheyda\Spp\Fixture\LabelFilter::register [3]
+symbol #6 Sheyda\Spp\Fixture\LabelFilter::unregister [3]
+symbol #7 Sheyda\Spp\Fixture\LabelFilter::decorate [3]
+import #0 add_filter [capability 1]
+import #1 remove_filter [capability 2]
+import #2 add_action [capability 3]
+import #3 remove_action [capability 4]
+import #4 do_action [capability 5]
+import #5 InvalidArgumentException [capability 6]
+class #0 final Sheyda\Spp\Fixture\LabelFilter constructor #0
+  private string Sheyda\Spp\Fixture\LabelFilter::prefix callback=0
+  private closure Sheyda\Spp\Fixture\LabelFilter::onRefresh callback=1
+
+function #0 Sheyda\Spp\Fixture\LabelFilter::__construct(string): void code=0000+45 locals=2 flags=1
+  0000  LOCAL_GET 1  @ packages/test-fixtures/wordpress/LabelFilter.php:13:13
+  0003  CONST 0 (string "")  @ packages/test-fixtures/wordpress/LabelFilter.php:13:25
+  0006  IDENTICAL  @ packages/test-fixtures/wordpress/LabelFilter.php:13:13
+  0007  JUMP_IF_FALSE -> 0011  @ packages/test-fixtures/wordpress/LabelFilter.php:13:9
+  000c  THROW 5 1 (InvalidArgumentException, string "The label prefix must be non-empty.")  @ packages/test-fixtures/wordpress/LabelFilter.php:14:13
+  0011  JUMP -> 0016  @ packages/test-fixtures/wordpress/LabelFilter.php:13:9
+  0016  LOCAL_GET 0  @ packages/test-fixtures/wordpress/LabelFilter.php:17:9
+  0019  LOCAL_GET 1  @ packages/test-fixtures/wordpress/LabelFilter.php:17:25
+  001c  PROPERTY_SET 1 (Sheyda\Spp\Fixture\LabelFilter::prefix)  @ packages/test-fixtures/wordpress/LabelFilter.php:17:9
+  001f  LOCAL_GET 0  @ packages/test-fixtures/wordpress/LabelFilter.php:18:9
+  0022  LOCAL_GET 1  @ packages/test-fixtures/wordpress/LabelFilter.php:18:52
+  0025  CLOSURE_CREATE 1 (Sheyda\Spp\Fixture\LabelFilter::__construct#0)  @ packages/test-fixtures/wordpress/LabelFilter.php:18:28
+  0028  PROPERTY_SET 2 (Sheyda\Spp\Fixture\LabelFilter::onRefresh)  @ packages/test-fixtures/wordpress/LabelFilter.php:18:9
+  002b  RETURN 0  @ packages/test-fixtures/wordpress/LabelFilter.php:21:6
+
+function #1 Sheyda\Spp\Fixture\LabelFilter::__construct#0(): void code=002d+13 locals=1 flags=2 captures=(string)
+  0000  CONST 2 (string "spp_poc_labels_refreshed")  @ packages/test-fixtures/wordpress/LabelFilter.php:19:24
+  0003  LOCAL_GET 0  @ packages/test-fixtures/wordpress/LabelFilter.php:19:52
+  0006  NATIVE_CALL 4 2 (do_action)  @ packages/test-fixtures/wordpress/LabelFilter.php:19:13
+  000a  POP  @ packages/test-fixtures/wordpress/LabelFilter.php:19:13
+  000b  RETURN 0  @ packages/test-fixtures/wordpress/LabelFilter.php:20:10
+
+function #2 Sheyda\Spp\Fixture\LabelFilter::register(): void code=003a+42 locals=1 flags=0
+  0000  CONST 3 (string "gettext_spp-poc")  @ packages/test-fixtures/wordpress/LabelFilter.php:25:21
+  0003  LOCAL_GET 0  @ packages/test-fixtures/wordpress/LabelFilter.php:25:41
+  0006  METHOD_CALLBACK 4 (Sheyda\Spp\Fixture\LabelFilter::decorate)  @ packages/test-fixtures/wordpress/LabelFilter.php:25:40
+  0009  CONST 4 (int 10)  @ packages/test-fixtures/wordpress/LabelFilter.php:25:61
+  000c  CONST 5 (int 2)  @ packages/test-fixtures/wordpress/LabelFilter.php:25:65
+  000f  NATIVE_CALL 0 4 (add_filter)  @ packages/test-fixtures/wordpress/LabelFilter.php:25:9
+  0013  POP  @ packages/test-fixtures/wordpress/LabelFilter.php:25:9
+  0014  CONST 6 (string "spp_poc_refresh_labels")  @ packages/test-fixtures/wordpress/LabelFilter.php:26:21
+  0017  LOCAL_GET 0  @ packages/test-fixtures/wordpress/LabelFilter.php:26:47
+  001a  PROPERTY_GET 2 (Sheyda\Spp\Fixture\LabelFilter::onRefresh)  @ packages/test-fixtures/wordpress/LabelFilter.php:26:47
+  001d  CONST 4 (int 10)  @ packages/test-fixtures/wordpress/LabelFilter.php:26:65
+  0020  CONST 7 (int 0)  @ packages/test-fixtures/wordpress/LabelFilter.php:26:69
+  0023  NATIVE_CALL 2 4 (add_action)  @ packages/test-fixtures/wordpress/LabelFilter.php:26:9
+  0027  POP  @ packages/test-fixtures/wordpress/LabelFilter.php:26:9
+  0028  RETURN 0  @ packages/test-fixtures/wordpress/LabelFilter.php:27:6
+
+function #3 Sheyda\Spp\Fixture\LabelFilter::unregister(): void code=0064+36 locals=1 flags=0
+  0000  CONST 3 (string "gettext_spp-poc")  @ packages/test-fixtures/wordpress/LabelFilter.php:31:24
+  0003  LOCAL_GET 0  @ packages/test-fixtures/wordpress/LabelFilter.php:31:44
+  0006  METHOD_CALLBACK 4 (Sheyda\Spp\Fixture\LabelFilter::decorate)  @ packages/test-fixtures/wordpress/LabelFilter.php:31:43
+  0009  CONST 4 (int 10)  @ packages/test-fixtures/wordpress/LabelFilter.php:31:64
+  000c  NATIVE_CALL 1 3 (remove_filter)  @ packages/test-fixtures/wordpress/LabelFilter.php:31:9
+  0010  POP  @ packages/test-fixtures/wordpress/LabelFilter.php:31:9
+  0011  CONST 6 (string "spp_poc_refresh_labels")  @ packages/test-fixtures/wordpress/LabelFilter.php:32:24
+  0014  LOCAL_GET 0  @ packages/test-fixtures/wordpress/LabelFilter.php:32:50
+  0017  PROPERTY_GET 2 (Sheyda\Spp\Fixture\LabelFilter::onRefresh)  @ packages/test-fixtures/wordpress/LabelFilter.php:32:50
+  001a  CONST 4 (int 10)  @ packages/test-fixtures/wordpress/LabelFilter.php:32:68
+  001d  NATIVE_CALL 3 3 (remove_action)  @ packages/test-fixtures/wordpress/LabelFilter.php:32:9
+  0021  POP  @ packages/test-fixtures/wordpress/LabelFilter.php:32:9
+  0022  RETURN 0  @ packages/test-fixtures/wordpress/LabelFilter.php:33:6
+
+function #4 Sheyda\Spp\Fixture\LabelFilter::decorate(string, string): string code=0088+34 locals=3 flags=0
+  0000  LOCAL_GET 2  @ packages/test-fixtures/wordpress/LabelFilter.php:37:13
+  0003  CONST 8 (string "Inventory")  @ packages/test-fixtures/wordpress/LabelFilter.php:37:27
+  0006  IDENTICAL  @ packages/test-fixtures/wordpress/LabelFilter.php:37:13
+  0007  JUMP_IF_FALSE -> 0018  @ packages/test-fixtures/wordpress/LabelFilter.php:37:9
+  000c  LOCAL_GET 0  @ packages/test-fixtures/wordpress/LabelFilter.php:38:20
+  000f  PROPERTY_GET 1 (Sheyda\Spp\Fixture\LabelFilter::prefix)  @ packages/test-fixtures/wordpress/LabelFilter.php:38:20
+  0012  LOCAL_GET 1  @ packages/test-fixtures/wordpress/LabelFilter.php:38:36
+  0015  CONCAT  @ packages/test-fixtures/wordpress/LabelFilter.php:38:20
+  0016  RETURN 1  @ packages/test-fixtures/wordpress/LabelFilter.php:38:13
+  0018  JUMP -> 001d  @ packages/test-fixtures/wordpress/LabelFilter.php:37:9
+  001d  LOCAL_GET 1  @ packages/test-fixtures/wordpress/LabelFilter.php:41:16
+  0020  RETURN 1  @ packages/test-fixtures/wordpress/LabelFilter.php:41:9

@@ -169,6 +169,8 @@ must not depend on PHP source text being present at runtime.
 
 ## 9. Initial instruction set
 
+The approved executable Phase 2 profile is defined by [ADR 004](architecture/ADR/ADR-004-bytecode-and-validation.md). Its numeric table and descriptor layouts govern encoding and verification for profile 1.0. The conceptual inventory below describes the broader design.
+
 Opcode names are conceptual. Numeric opcode allocation and operand
 encoding must be centralized and versioned.
 

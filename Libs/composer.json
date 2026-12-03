@@ -4,6 +4,6 @@
         "nikic/php-parser": "5.10.0"
     },
     "autoload": {
-        "classmap": ["../packages/compiler/src/"]
+        "classmap": ["../packages/compiler/src/", "../packages/format/src/"]
     }
 }

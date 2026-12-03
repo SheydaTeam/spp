@@ -1,6 +1,8 @@
 # ADR-004 · Bytecode descriptors, validation, and VM limits
 
-**Status** · Proposed
+**Status** · Approved for the Phase 2 bytecode profile on 2026-12-03.
+
+This approval freezes the descriptor and instruction encodings and static verification profile below. It includes the capability IDs and call shapes referenced from ADR 005. Container authentication, VM execution, and runtime release qualification have separate implementation and acceptance gates.
 
 ## Context
 

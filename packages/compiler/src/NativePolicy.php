@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Spp\Compiler;
 
 use Spp\Compiler\IR\NativeCapability;
+use Spp\Format\ImportPolicy;
 
 final readonly class NativePolicy
 {
@@ -31,5 +32,10 @@ final readonly class NativePolicy
     public function permitsException(string $message): bool
     {
         return in_array($message, $this->exceptionMessages, true);
+    }
+
+    public function bytecodePolicy(): ImportPolicy
+    {
+        return new ImportPolicy($this->hooks, $this->exceptionMessages);
     }
 }

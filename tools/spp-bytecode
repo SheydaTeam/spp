@@ -1,0 +1,45 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+
+use Spp\Compiler\Bytecode\ArtifactDirectory;
+use Spp\Compiler\Bytecode\Disassembler;
+use Spp\Compiler\Bytecode\Generator;
+use Spp\Compiler\CompilationException;
+use Spp\Compiler\Compiler;
+use Spp\Compiler\NativePolicy;
+use Spp\Format\InvalidBytecode;
+
+require dirname(__DIR__) . '/Libs/vendor/autoload.php';
+
+$args = array_slice($argv, 1);
+$policy = new NativePolicy();
+if (($args[0] ?? null) === '--wordpress-reference') {
+    array_shift($args);
+    $policy = NativePolicy::wordPressReference();
+}
+$directory = new ArtifactDirectory();
+
+try {
+    if (($args[0] ?? null) === 'build' && count($args) >= 4) {
+        $program = (new Compiler($policy))->compileFiles($args[2], array_slice($args, 3));
+        $directory->write($args[1], (new Generator($policy))->generate($program));
+        printf("Wrote verified bytecode sections in %s\n", $args[1]);
+    } elseif (($args[0] ?? null) === 'disassemble' && count($args) === 2) {
+        echo (new Disassembler())->render($directory->read($args[1]), $policy->bytecodePolicy());
+    } else {
+        fwrite(STDERR, "Usage:\n  spp-bytecode [--wordpress-reference] build <new-directory> <source-root> <relative-path>...\n"
+            . "  spp-bytecode [--wordpress-reference] disassemble <directory>\n");
+        exit(2);
+    }
+} catch (CompilationException $error) {
+    foreach ($error->diagnostics as $diagnostic) {
+        $range = $diagnostic->location;
+        fprintf(STDERR, "%s %s:%d:%d %s\n", $diagnostic->code->value, $range->file,
+            $range->startLine ?? 0, $range->startColumn ?? 0, $diagnostic->message);
+    }
+    exit(1);
+} catch (InvalidBytecode $error) {
+    fwrite(STDERR, 'SPP_BYTECODE ' . $error->getMessage() . "\n");
+    exit(1);
+}

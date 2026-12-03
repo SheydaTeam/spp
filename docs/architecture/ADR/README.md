@@ -1,8 +1,8 @@
 # SPP architecture decision records
 
-Every record below is **Proposed**. Mandatory requirements come from the project specifications and phase assignments. A proposal becomes approved when the architecture review records the accepted decision and its conditions. [Implementation status](../../IMPLEMENTATION-STATUS.md)
+Each record states its approval status and scope. ADR 004 and ADR 011 are approved for the compiler milestones. The other records remain proposed. [Implementation status](../../IMPLEMENTATION-STATUS.md)
 
-| ADR | Proposed decision |
+| ADR | Decision |
 | --- | --- |
 | [001 · SPB container and verification](ADR-001-spb-container.md) | Freeze a canonical binary layout and signing representation. |
 | [002 · Signing, key distribution, and encryption](ADR-002-signing-and-key-rotation.md) | Verify with a bundled PHP provider, provision public keys through trusted product releases, and defer encryption. |
