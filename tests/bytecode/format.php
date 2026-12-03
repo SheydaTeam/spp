@@ -132,6 +132,37 @@ try {
     badCode($const() . Opcode::encode(Opcode::PROPERTY_GET, [0]) . $pop . $ret, 'private property', ['x']);
     badCode(Opcode::encode(Opcode::THROW_, [0, 0]), 'Invalid constructor throw', ['x']);
 
+    $lastSlot = $const() . Opcode::encode(Opcode::LOCAL_SET, [63])
+        . Opcode::encode(Opcode::LOCAL_GET, [63]) . $retValue;
+    $verifier->verify(sections($lastSlot, [true], Type::BOOL, 64));
+    badCode($lastSlot, 'frame exceeds its format limits', [true], Type::BOOL, 65);
+    $verifier->verify(sections(str_repeat($const(), 256) . str_repeat($pop, 256) . $ret, [true]));
+    badCode(str_repeat($const(), 257) . str_repeat($pop, 257) . $ret, 'stack exceeds its limit', [true]);
+
+    // Keep the stack shallow to isolate the instruction limits from the work budget.
+    $fullRoutine = str_repeat($const() . $pop, 2_047) . $const() . $retValue;
+    $verifier->verify(sections($fullRoutine, [true], Type::BOOL));
+    badCode($fullRoutine . $ret, 'Function instruction limit', [true], Type::BOOL);
+    $fullModule = new Module([true], [], [], [], '', []);
+    for ($index = 0; $index < 8; ++$index) {
+        $fullModule->symbols[] = new Symbol(Symbol::FUNCTION_, 'Fixture\\routine' . $index);
+        $fullModule->functions[] = new FunctionDescriptor(
+            $index, null, 0, Type::BOOL, [], [], 0, strlen($fullModule->code), strlen($fullRoutine),
+        );
+        $fullModule->code .= $fullRoutine;
+    }
+    $verifier->verify(ModuleCodec::encode($fullModule));
+    $fullModule->symbols[] = new Symbol(Symbol::FUNCTION_, 'Fixture\\extra');
+    $fullModule->functions[] = new FunctionDescriptor(
+        8, null, 0, Type::VOID, [], [], 0, strlen($fullModule->code), strlen($ret),
+    );
+    $fullModule->code .= $ret;
+    rejects(static fn () => $verifier->verify(ModuleCodec::encode($fullModule)), 'Module instruction limit');
+
+    // Stay below the instruction and stack caps while exceeding the cost of carrying live facts.
+    $busyRoutine = str_repeat($const(), 255) . str_repeat($dup . $pop, 1_500) . str_repeat($pop, 255) . $ret;
+    badCode($busyRoutine, 'verification work limit', [true]);
+
     $valid = sections($ret);
     $bad = $valid + ['EXCP' => "\x00\x00"];
     rejects(static fn () => $verifier->verify($bad), 'Unknown or over-limit');
@@ -161,7 +192,8 @@ try {
         }
         check(ModuleCodec::encode($verifier->verify($bytes, testPolicy())->module) === $bytes, 'Generated reference bytes failed verification.');
     }
-    printf("PASS: all 24 opcode codecs and malformed bytecode fixtures on PHP %s (%d generated artifacts)\n", PHP_VERSION, $argc - 1);
+    printf("PASS: all 24 opcode codecs, verifier limits, and malformed fixtures on PHP %s (%d generated artifacts)\n",
+        PHP_VERSION, $argc - 1);
 } catch (RuntimeException $failure) {
     fwrite(STDERR, $failure->getMessage() . "\n");
     exit(1);

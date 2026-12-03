@@ -22,3 +22,5 @@ php tests/bytecode/format.php /tmp/spp-reference
 ```
 
 CI builds the fixtures on PHP 8.5 and verifies those same raw section files on all six PHP minors. The compiler and golden disassembly tests run on PHP 8.2–8.5. The test workflow uploads the raw section files. [Bytecode workflow](../../.github/workflows/bytecode.yml)
+
+The format suite accepts programs at the local-slot, operand-stack, per-function instruction, and per-module instruction caps. It rejects one unit over each cap and separately checks exhaustion of the verification work budget while instruction and stack use are within bounds. [Verifier limit tests](../../tests/bytecode/format.php)

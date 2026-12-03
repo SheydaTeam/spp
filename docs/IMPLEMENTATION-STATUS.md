@@ -6,7 +6,7 @@
 
 **Phase 1 · Source-to-IR implementation and local matrix pass.** ADR 011 records approval of the compiler contract. Hosted CI remains unverified. [Compiler architecture](compiler/COMPILER-ARCHITECTURE.md) · [Phase 1 compiler contract](architecture/ADR/ADR-011-phase-1-compiler-contract.md)
 
-**Phase 2 · Bytecode implementation and local matrix pass.** The version 1.0 generator, verifier, and disassembler are implemented. Hosted CI remains unverified. [Bytecode ADR](architecture/ADR/ADR-004-bytecode-and-validation.md) · [Verifier and command usage](bytecode/VERIFIER.md)
+**Phase 2 · Complete against the local acceptance criteria.** The version 1.0 generator, verifier, and disassembler passed the applicable PHP 8.0–8.5 checks. Hosted CI remains unverified. [Bytecode ADR](architecture/ADR/ADR-004-bytecode-and-validation.md) · [Verifier and command usage](bytecode/VERIFIER.md)
 
 ## Completed Phase 0 tasks
 
@@ -51,8 +51,9 @@ The project specifications and explicit user requirements set the baseline. They
 | Native semantic fixtures | `php tests/compatibility/native.php` passed on 64-bit PHP 8.0.30, 8.1.34, 8.2.36, 8.3.6, 8.4.28, and 8.5.13. |
 | WordPress native reference | `php tests/integration-wordpress/reference-poc.php /var/www/html/wordpress` passed on the same six PHP builds against the local WordPress 7.1.4 tree. An approved upstream archive and digest are still needed for reproducible WordPress CI evidence. |
 | Phase 2 generator and disassembler | `php tests/bytecode/compiler.php` passed on 64-bit PHP 8.2.36, 8.3.6, 8.4.28, and 8.5.13. Checks cover deterministic bytes, descriptors, label patching, binary strings, private source map round trip, and golden disassembly. |
-| Phase 2 format and verifier | `php tests/bytecode/format.php <artifact-directories>` passed on the same six PHP builds as the native fixtures. PHP 8.5.13 built the three shared artifact directories once. Every PHP version verified those same bytes and ran the opcode boundary and malformed-section suite. |
-| Hosted CI | GitHub returned 404 for the Phase 1 commit's workflow lookup. The Phase 2 workflow is configured and its hosted results are unverified. [Phase 1 workflow](../.github/workflows/compiler.yml) · [Phase 2 workflow](../.github/workflows/bytecode.yml) |
+| Phase 2 format and verifier | `php tests/bytecode/format.php <artifact-directories>` passed on the same six PHP builds as the native fixtures. PHP 8.5.13 built the three shared artifact directories once. Every PHP version verified those same bytes and ran the opcode, frame, instruction count, work budget, and malformed-section checks. |
+| Phase 2 developer CLI | Built the WordPress reference and compared its CLI disassembly byte for byte with the checked golden listing. [Golden disassembly](../tests/bytecode/golden/wordpress.txt) |
+| Hosted CI | GitHub returned 404 for workflow lookups on the Phase 1 and Phase 2 commits. Hosted results remain unverified. [Phase 1 workflow](../.github/workflows/compiler.yml) · [Phase 2 workflow](../.github/workflows/bytecode.yml) |
 | Signed runtime, cryptography, performance | Bundled-provider, signed-format, VM, fuzz and benchmark evidence remain pending. |
 
 ## Next recommended action
