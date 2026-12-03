@@ -63,6 +63,13 @@ The signed core-hook PoC supplies early evidence for compilation, verification, 
 
 ## Implementation and phase gates
 
+Follow the phase order in the project plan. For each phase, record the following alongside its deliverables and acceptance results. [Implementation plan](../IMPLEMENTATION-PLAN.md)
+
+1. Inspect the existing source, tests, and documentation. Identify dependencies and prerequisites.
+2. List the files and components to change, the implementation steps, and the acceptance tests. If a dependency requires work from a later phase, document the current consumer, the minimum work needed, and the reason before doing it.
+3. Implement the current scope, write and run its automated tests, and record the environments and results.
+4. Review security and compatibility, update the relevant documentation, and summarize completed work, unmet criteria, and remaining issues. Close the phase when its acceptance criteria are met.
+
 | Phase | Main files and work | Tests and acceptance | Compatibility, security, and performance |
 | --- | --- | --- | --- |
 | 0 · Decisions | `docs/ADR/`, `packages/test-fixtures/wordpress/`, `tests/integration-wordpress/reference-poc.php` | Approve the format, crypto, subset, bridge, platform constraints and PoC. Confirm the native oracle on available runtimes. | Review the wire layout and authentication order before implementation. |
@@ -73,3 +80,9 @@ The signed core-hook PoC supplies early evidence for compilation, verification, 
 | 5 · Native bridge | Runtime bridge, WordPress example, `tests/integration-wordpress/` | Native and signed PoCs agree. Full-site tests cover lifecycle, callback identity, and re-entry. Separate fixtures exercise supported WooCommerce and Elementor combinations. | Keep policy per product, exercise disabled capabilities and blocked re-entry after budget exhaustion, and measure callback overhead. |
 | 6 · Packaging | `tools/spp-build`, example product bootstrap and staging workflow | Build and install the example from release artifacts. The loader verifies using only shipped PHP and the trusted public keyring. | Check package allowlists, path handling, private build data exclusions, and unchanged public asset handling. |
 | 7 · Release | Release workflow, `tests/fuzz/`, performance and compatibility reports | Fuzz regression corpus, rotation, deployment, benchmarks, and all matrix jobs pass. | Tune bounded allocation defaults and record platform, dependencies, and measured overhead before publishing. |
+
+### Current checkpoint
+
+**Phase 0 is in progress.** The workspace contains the four required specifications, proposed ADRs, and the native WordPress reference class and runner. The runner is Phase 0 evidence for selecting the first WordPress workflow and documenting its expected results before the compiler and bridge exist. [Specification review](SPECIFICATION-REVIEW.md) · [Native reference runner](../../tests/integration-wordpress/reference-poc.php)
+
+The class and runner passed PHP lint and the native translation and hook scenarios passed on WordPress 7.1.4 with PHP 8.3.6 and 8.5.13. The signed PoC and complete six-version runtime suite have their own acceptance stages above. Approved Phase 0 ADRs remain the prerequisite for Phase 1. Open decisions include the bundled Ed25519 provider, the proposed integer-width requirement, and the source rules for name resolution, constructor effects, and callback signatures. [Signing decision](0002-signing-and-key-rotation.md) · [Open specification decisions](SPECIFICATION-REVIEW.md#incomplete-decisions)
