@@ -1,0 +1,7 @@
+# Signing integration
+
+Provide a trusted `ReleaseSigner` and a product-scoped public `Keyring` to the Build Application API. The CLI creates the approved native Sodium provider from a raw 64-byte key stream on standard input. Provision the stream from protected release infrastructure or an already-open restricted secret file. Release projects can supply a trusted signer implementation backed by a signing service for the same Ed25519 contract.
+
+The application confirms the selected key ID is trusted for that product. The package builder binds the signer's public key to that ID, checks bytecode, and requests the signature over the canonical SPB message. The independent reader checks the stored section digests, signature, compatibility and bytecode before success. Publishing reopens and verifies the staged bytes. When a signer is unavailable or its key does not match, the build fails before publication.
+
+Keep secret material outside source trees, CLI arguments, configuration, logs, artifacts and reports. Close the signer after use. Public key rotation permits old and new keys during the overlap, signs new builds with the successor ID, and retires old keys through trusted configuration. SPB signs plaintext bytecode. Product authorization is handled by the product's external provider. [Signing workflow](../package/SIGNING-WORKFLOW.md) · [Key management](../package/KEY-MANAGEMENT.md)

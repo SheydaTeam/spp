@@ -42,6 +42,12 @@ for file in wp-load.php wp-settings.php wp-blog-header.php index.php; do
 done
 cp -RL -- "$core/wp-content/plugins/woocommerce" "$core/wp-content/plugins/elementor" "$plugins/"
 cp -- "$suite/fixture/"*.php "$plugins/spp-fixture/"
+if [[ -n ${SPP_TEST_RELEASE:-} ]]; then
+    test -f "$SPP_TEST_RELEASE/spp-labels.php"
+    test -f "$SPP_TEST_RELEASE/spp/labels.spb"
+    test -n "${SPP_TEST_RELEASE_SHA256:-}"
+    cp -R -- "$SPP_TEST_RELEASE" "$plugins/spp-labels"
+fi
 printf '/* Theme Name: SPP Test Theme */\n' > "$theme/style.css"
 printf '<?php\n' > "$theme/index.php"
 cat > "$site/wp-config.php" <<'PHP'
@@ -61,6 +67,13 @@ define('AUTOMATIC_UPDATER_DISABLED', true);
 define('WP_ENVIRONMENT_TYPE', 'local');
 define('SPP_TEST_REPO', getenv('SPP_TEST_REPO'));
 define('SPP_TEST_PACKAGES', getenv('SPP_TEST_PACKAGES'));
+if (getenv('SPP_TEST_RELEASE_SHA256')) {
+    define('SPP_LABELS_AUTOLOAD', SPP_TEST_REPO . '/packages/runtime/autoload.php');
+    define('SPP_LABELS_PUBLIC_KEYS', [
+        'test-rfc8032' => hex2bin('d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a'),
+    ]);
+    define('SPP_LABELS_SHA256', getenv('SPP_TEST_RELEASE_SHA256'));
+}
 $table_prefix = 'spp_';
 require ABSPATH . 'wp-settings.php';
 PHP
@@ -90,3 +103,8 @@ mariadb --no-defaults --protocol=socket --socket="$SPP_TEST_SOCKET" -u root -e '
 for step in install activate shutdown exercise inactive; do
     "$php_bin" -d memory_limit=512M "$suite/site.php" "$step" "$site"
 done
+if [[ -n ${SPP_TEST_RELEASE:-} ]]; then
+    for step in activate exercise inactive; do
+        "$php_bin" -d memory_limit=512M "$repo/tests/build/wordpress-site.php" "$step" "$site"
+    done
+fi

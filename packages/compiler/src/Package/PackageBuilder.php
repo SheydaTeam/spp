@@ -10,6 +10,7 @@ use Spp\Format\Spb\Manifest;
 use Spp\Format\Spb\PackageError;
 use Spp\Format\Spb\PackageReader;
 use Spp\Format\Spb\ReadContext;
+use Spp\Format\Spb\VerifiedPackage;
 use Spp\Format\Verifier;
 use Throwable;
 
@@ -31,10 +32,24 @@ final class PackageBuilder
     /** @param array<string, string> $bytecode */
     public function build(array $bytecode, Manifest $manifest, string $keyId, ReleaseSigner $signer, ReadContext $context): string
     {
+        return $this->buildVerified($bytecode, $manifest, $keyId, $signer, $context)[0];
+    }
+
+    /** @param array<string, string> $bytecode @return array{string, VerifiedPackage} */
+    public function buildVerified(
+        array $bytecode, Manifest $manifest, string $keyId, ReleaseSigner $signer, ReadContext $context,
+    ): array
+    {
         if ($manifest->productId() !== $context->keys()->productId()) {
             throw new PackageError(PackageError::SIGNING, 'Release manifest product differs from trusted configuration.');
         }
-        if (!hash_equals($context->keys()->publicKey($keyId), $signer->publicKey())) {
+        $expected = $context->keys()->publicKey($keyId);
+        try {
+            $public = $signer->publicKey();
+        } catch (Throwable) {
+            throw new PackageError(PackageError::SIGNING, 'Could not read the release signer public key.');
+        }
+        if (!hash_equals($expected, $public)) {
             throw new PackageError(PackageError::SIGNING, 'Release signing key does not match its configured public key.');
         }
         try {
@@ -53,7 +68,6 @@ final class PackageBuilder
             throw new PackageError(PackageError::SIGNING, 'The signer returned an invalid signature envelope.');
         }
         $bytes = $header . substr($body, 0, -Container::SIGN_SIZE) . $signature;
-        $this->reader->read($bytes, $context);
-        return $bytes;
+        return [$bytes, $this->reader->read($bytes, $context)];
     }
 }

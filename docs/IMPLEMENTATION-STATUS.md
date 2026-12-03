@@ -14,6 +14,8 @@
 
 **Phase 5 · Native bridge implemented for the approved SPB 1.0 profile.** Genuine WordPress hooks and the disposable installed-site fixture pass locally on PHP 8.0–8.5. General-purpose native PHP object operations require an approved capability contract. [Native imports](bridge/NATIVE-IMPORTS.md) · [WordPress hooks](bridge/WORDPRESS-HOOKS.md) · [Compatibility limitations](bridge/COMPATIBILITY-LIMITATIONS.md)
 
+**Phase 6 · Build API and product release pipeline implemented. Acceptance blocked on the PHP matrix.** The build and runtime release suites and the installed reference plugin passed on PHP 8.3.6 and 8.5.13. PHP 8.2 and 8.4 build checks and PHP 8.0, 8.1, 8.2 and 8.4 runtime checks remain unverified. Downloads for those interpreters failed, and the hosted workflow has not run. [Build API](build/BUILD-API.md) · [Product integration](build/PRODUCT-INTEGRATION.md) · [CLI and CI](build/CLI-AND-CI.md)
+
 ## Completed Phase 0 tasks
 
 - Inspected the working tree, source, dependencies, test infrastructure, conventions, CI configuration, and documentation. Audited all four baseline specifications together. [Architecture audit](architecture/ARCHITECTURE-AUDIT.md)
@@ -53,6 +55,12 @@ The project specifications and explicit user requirements set the baseline. They
 - The request-scoped dispatcher binds the approved capability IDs to fixed WordPress calls, checks trusted hook and callable policy, and retains stable wrapper identities for tracked registrations. Request close removes remaining registrations, including partial registrations. [Callable model](bridge/CALLABLE-MODEL.md)
 - The signed fixture exercises the protected method and closure through real WordPress dispatch. The installed native fixture calls exported protected logic from WordPress Options API, WooCommerce product, and Elementor widget workflows. [Test setup](bridge/WORDPRESS-HOOKS.md#run-the-integration-suites)
 
+## Implemented Phase 6 components
+
+- Build Application API v1 compiles selected sources as one module and uses the existing bytecode generator, SPB builder and independent verifier. The thin CLI and CI build job call the same service. [Architecture](build/BUILD-ARCHITECTURE.md) · [API](build/BUILD-API.md)
+- The product build stages a signed package and explicit native and asset selections before an atomic local publish. Build diagnostics and the manifest stay in the build environment. [Configuration](build/BUILD-CONFIGURATION.md) · [Manifest](build/BUILD-MANIFEST.md)
+- The reference WordPress release uses the approved runtime and product-scoped public keys. The build selects an approved signing capability and verifies before returning or publishing bytes. [Product integration](build/PRODUCT-INTEGRATION.md) · [Signing](build/SIGNING-INTEGRATION.md)
+
 ## Pending decisions and known risks
 
 | Review item | Remaining decision or risk |
@@ -79,8 +87,10 @@ The project specifications and explicit user requirements set the baseline. They
 | Phase 4 performance | The PHP 8.5.13 CLI fixture measured 18.13 ms median verification and load, 17.10 ms median cold call including load, and 2.99 µs mean warm call. Native PHP took 0.043 µs per call. [Method and results](runtime/RESOURCE-LIMITS.md#local-performance-baseline) |
 | Phase 5 signed and native WordPress hooks | Both PoC runners passed against WordPress 7.1.4 on 64-bit PHP 8.0.30, 8.1.34, 8.2.36, 8.3.6, 8.4.28, and 8.5.13. The signed runner reused one signed fixture set with native verification functions disabled. It checked disabled, missing, and unknown imports, signature rejection, callback identity, removal followed by dispatch, and request cleanup. [Commands](bridge/WORDPRESS-HOOKS.md#run-the-integration-suites) |
 | Phase 5 installed integration | The disposable MariaDB-backed site passed on the same six PHP builds with WordPress 7.1.4, WooCommerce 11.2.1, and Elementor 4.3.5. It covered real activation, the persisted Options API value, protected hooks, a WooCommerce product getter, Elementor widget registration and escaped rendering, shutdown cleanup, and deactivation across requests. The run used local dependency trees and the CLI SAPI. [Harness](../tests/integration-wordpress/run-site.sh) |
+| Phase 6 build and runtime | The API and CLI build tests, runtime release execution, and real WordPress 7.1.4 hook tests passed on PHP 8.3.6 and 8.5.13. Runtime verification ran without Composer or native crypto verification. The API tests covered cross-file linkage, deterministic bytes and reports, signer and verifier failures, key rotation, publication failure and unchanged assets. [Commands](build/CLI-AND-CI.md) |
+| Phase 6 installed integration | The built reference plugin activated, ran its signed filter and closure, cleaned up at shutdown, and deactivated on both PHP 8.3.6 and 8.5.13 in disposable WordPress 7.1.4 sites. The separate Sheyda Wallet selection test rejected a production PHP class outside the supported subset and verified its selected CSS digest. [Product integration](build/PRODUCT-INTEGRATION.md) |
 | Hosted CI | GitHub returned 404 for workflow lookups on the Phase 1 and Phase 2 commits. The Phase 3 and Phase 4 workflows are configured. Hosted results remain unverified. [Phase 3 workflow](../.github/workflows/package.yml) · [Phase 4 workflow](../.github/workflows/runtime.yml) |
 
 ## Next recommended action
 
-Approve capability definitions for any additional native PHP operations required by the selected products. Pin the WordPress and plugin archives for reproducible hosted integration and web-SAPI qualification. [Implementation plan](IMPLEMENTATION-PLAN.md) · [Native bridge ADR](architecture/ADR/ADR-005-native-bridge-and-wordpress.md)
+Run the configured Phase 6 matrix and record all build and runtime jobs. Product rollout also requires product-specific capability review and pinned dependencies for hosted or web-SAPI integration. [Phase 6 workflow](../.github/workflows/build.yml) · [Implementation plan](IMPLEMENTATION-PLAN.md)

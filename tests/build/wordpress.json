@@ -1,0 +1,24 @@
+{
+    "build": {
+        "target": "spb-1.0",
+        "productId": "spp-fixture",
+        "moduleId": "labels",
+        "buildId": "reference-1",
+        "uuid": "00112233-4455-4677-8899-aabbccddeeff",
+        "keyId": "test-rfc8032",
+        "hooks": {
+            "add_filter": ["gettext_spp-poc"],
+            "remove_filter": ["gettext_spp-poc"],
+            "add_action": ["spp_poc_refresh_labels"],
+            "remove_action": ["spp_poc_refresh_labels"],
+            "do_action": ["spp_poc_labels_refreshed"]
+        },
+        "exceptionMessages": ["The label prefix must be non-empty."]
+    },
+    "keys": {
+        "test-rfc8032": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"
+    },
+    "protected": ["LabelFilter.php"],
+    "native": ["spp-labels.php"],
+    "assets": ["assets/labels.css"]
+}

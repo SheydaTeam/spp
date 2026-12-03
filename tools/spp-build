@@ -1,0 +1,89 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+
+use Spp\Build\BuildConfig;
+use Spp\Build\BuildDiagnostic;
+use Spp\Build\BuildInputError;
+use Spp\Build\BuildIoError;
+use Spp\Build\BuildRequest;
+use Spp\Build\BuildResult;
+use Spp\Build\BuildService;
+use Spp\Compiler\Package\SodiumReleaseSigner;
+use Spp\Format\Spb\Keyring;
+use Spp\Format\Spb\PackageError;
+
+require dirname(__DIR__) . '/Libs/vendor/autoload.php';
+
+function buildConfiguration(string $file): array
+{
+    if (!is_file($file) || str_contains($file, '://')) {
+        throw new BuildIoError('Select a local JSON build configuration.');
+    }
+    $contents = @file_get_contents($file, false, null, 0, 65_537);
+    if ($contents === false || strlen($contents) > 65_536) {
+        throw new BuildIoError('Could not read the bounded build configuration.');
+    }
+    try {
+        $data = json_decode($contents, true, 16, JSON_THROW_ON_ERROR);
+    } catch (JsonException) {
+        throw new BuildInputError('The build configuration is not valid JSON.');
+    }
+    if (!is_array($data) || array_diff(array_keys($data), ['build', 'keys', 'protected', 'native', 'assets']) !== []
+        || !is_array($data['build'] ?? null) || !is_array($data['keys'] ?? null) || !is_array($data['protected'] ?? null)) {
+        throw new BuildInputError('Provide build, keys, protected and optional native and assets fields.');
+    }
+    foreach (['native', 'assets'] as $field) {
+        if (array_key_exists($field, $data) && !is_array($data[$field])) {
+            throw new BuildInputError('Native and asset selections must be lists.');
+        }
+    }
+    return $data;
+}
+
+if ($argc !== 4) {
+    fwrite(STDERR, "Usage: spp-build <trusted.json> <product-root> <new-release-directory> < raw-key-stream\n");
+    exit(2);
+}
+
+try {
+    $data = buildConfiguration($argv[1]);
+    $config = BuildConfig::fromArray($data['build']);
+    $publicKeys = [];
+    foreach ($data['keys'] as $id => $hex) {
+        if (!is_string($hex) || preg_match('/\A[0-9a-fA-F]{64}\z/D', $hex) !== 1) {
+            throw new BuildInputError('Supply a map of raw 32-byte public keys in hexadecimal.');
+        }
+        $publicKeys[$id] = hex2bin($hex);
+    }
+    try {
+        $keys = new Keyring($config->manifest->productId(), $publicKeys);
+    } catch (PackageError) {
+        throw new BuildInputError('The configured public keyring is invalid.');
+    }
+    $request = BuildRequest::fromDirectory($config, $argv[2], $data['protected'], $data['native'] ?? [], $data['assets'] ?? []);
+    $signer = SodiumReleaseSigner::fromStream(STDIN);
+    try {
+        $result = (new BuildService())->build($request, $keys, $signer, $argv[3]);
+    } finally {
+        $signer->close();
+    }
+} catch (BuildInputError $error) {
+    $result = new BuildResult(null, [new BuildDiagnostic('SPP_BUILD_INPUT', 'input', $error->getMessage())]);
+} catch (BuildIoError $error) {
+    $result = new BuildResult(null, [new BuildDiagnostic(PackageError::IO, 'io', $error->getMessage())]);
+} catch (PackageError $error) {
+    $result = new BuildResult(null, [new BuildDiagnostic($error->errorCode(), 'signing', 'Could not open the approved signing capability.')]);
+} catch (Throwable) {
+    $result = new BuildResult(null, [new BuildDiagnostic('SPP_BUILD_INTERNAL', 'internal', 'The build command could not finish.')]);
+}
+
+echo json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), "\n";
+exit($result->isSuccessful() ? 0 : match ($result->diagnostics[0]->stage) {
+    'input' => 2,
+    'compile', 'bytecode' => 3,
+    'signing' => 4,
+    'validation' => 5,
+    'io' => 6,
+    default => 1,
+});
