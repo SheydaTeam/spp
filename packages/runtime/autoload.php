@@ -9,6 +9,7 @@ require_once __DIR__ . '/src/ExecutionLimits.php';
 require_once __DIR__ . '/src/NativeDispatcher.php';
 require_once __DIR__ . '/src/ModuleConfig.php';
 require_once __DIR__ . '/src/VM/State.php';
+require_once __DIR__ . '/src/VM/WeakValue.php';
 require_once __DIR__ . '/src/VM/Value.php';
 require_once __DIR__ . '/src/VM/Machine.php';
 require_once __DIR__ . '/src/Runtime.php';

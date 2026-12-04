@@ -36,7 +36,7 @@ administrator from patching or instrumenting the runtime.
 The Runtime must not assume that protected source files use `declare(strict_types=1)`.
 
 - The absence of the declaration represents PHP's default weak scalar typing mode.
-- The package/module execution context must retain the source unit's typing mode and, critically, the effective mode of each call site.
+- The package/module execution context must retain the source unit's typing mode and, critically, the effective mode of each call site. SPB 1.0 realizes this as bit 2 of each function descriptor: a call inherits the enclosing function's recorded mode.
 - VM-to-VM and VM-to-native calls must apply the caller's effective scalar typing mode in accordance with PHP semantics.
 - The callee's own source-file declaration must not silently determine the caller's argument coercion behavior.
 - Runtime/bootstrap code's own `strict_types` declaration, if any, must not change the semantics of protected user code.

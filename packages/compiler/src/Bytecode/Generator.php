@@ -118,7 +118,7 @@ final class Emission
                     IR\RoutineKind::Constructor => FunctionDescriptor::CONSTRUCTOR,
                     IR\RoutineKind::Closure => FunctionDescriptor::CLOSURE,
                     default => FunctionDescriptor::ORDINARY,
-                },
+                } | ($routine->typingMode->isWeak() ? FunctionDescriptor::WEAK : 0),
                 $this->type($routine->returnType),
                 array_map(fn (IR\Parameter $parameter): int => $this->type($parameter->type), $routine->parameters),
                 array_map(fn (IR\Parameter $capture): int => $this->type($capture->type), $routine->captures),

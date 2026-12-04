@@ -26,6 +26,9 @@ function values(bool $flag): array
         $ignored,
         1 === true,
         -9223372036854775807 - 1,
+        !$flag,
+        1 !== true,
+        $data !== [null, ["\x00\xff", true], false],
     ];
 }
 

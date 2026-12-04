@@ -14,6 +14,17 @@ final class Type
 
     public const NAMES = ['void', 'bool', 'int', 'string', 'array', 'closure'];
 
+    /** PHP weak-mode scalar conversions for the supported closed types. */
+    public static function coercible(int $from, int $to): bool
+    {
+        return $from === $to || match ($to) {
+            self::BOOL => $from === self::INT || $from === self::STRING,
+            self::INT => $from === self::BOOL || $from === self::STRING,
+            self::STRING => $from === self::INT || $from === self::BOOL,
+            default => false,
+        };
+    }
+
     /** @param list<int> $parameters */
     public static function callback(array $parameters, int $result): int
     {
@@ -63,6 +74,8 @@ final class FunctionDescriptor
     public const ORDINARY = 0;
     public const CONSTRUCTOR = 1;
     public const CLOSURE = 2;
+    /** Bit 2 records the source unit's weak scalar typing mode. */
+    public const WEAK = 4;
 
     /** @param list<int> $parameters @param list<int> $captures */
     public function __construct(
@@ -76,6 +89,16 @@ final class FunctionDescriptor
         public int $offset,
         public int $length,
     ) {
+    }
+
+    public function isWeak(): bool
+    {
+        return ($this->flags & self::WEAK) !== 0;
+    }
+
+    public function baseFlags(): int
+    {
+        return $this->flags & ~self::WEAK;
     }
 }
 

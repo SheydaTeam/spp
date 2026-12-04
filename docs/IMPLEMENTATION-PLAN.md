@@ -110,8 +110,8 @@ keep payload encryption out of MVP.
 
 - Never require or auto-insert `declare(strict_types=1)`.
 - Phase 1 must identify the typing mode of each source unit and add native-PHP differential fixtures for weak and strict behavior.
-- Phase 2 must carry typing mode through IR and call instructions.
-- Phase 3 must serialize the required per-module/call-site typing metadata in SPB without ambiguity.
+- Phase 2 must carry typing mode through IR routines and callable descriptors so each call site inherits its enclosing function's mode.
+- Phase 3 must serialize the required per-callable typing metadata in SPB without ambiguity; SPB 1.0 uses bit 2 of the `FUNC` flags.
 - Phases 4–6 must preserve the mode across VM execution, Native Bridge calls, callbacks, and generated artifacts.
 - Phase 7 must include weak/strict cross-file and native-boundary regression tests on PHP 8.0–8.5.
 - If a specific typing case is not implemented faithfully, reject only that case with a dedicated diagnostic. Do not reject a file merely because it lacks a `declare` statement, and do not emit `SPP_C_DECLARATION` for that reason.

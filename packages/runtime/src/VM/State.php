@@ -39,11 +39,11 @@ final class LoadedModule
             $symbol = $module->symbols[$function->symbol];
             if ($symbol->kind === Symbol::FUNCTION_) {
                 $free[Symbol::fold($symbol->name)] = $index;
-            } elseif ($function->flags === FunctionDescriptor::ORDINARY && $function->owner !== null) {
+            } elseif ($function->baseFlags() === FunctionDescriptor::ORDINARY && $function->owner !== null) {
                 $name = substr($symbol->name, strrpos($symbol->name, '::') + 2);
                 $member[$function->owner][Symbol::fold($name)] = $index;
             }
-            if ($function->flags === FunctionDescriptor::CONSTRUCTOR) {
+            if ($function->baseFlags() === FunctionDescriptor::CONSTRUCTOR) {
                 foreach ($package->module()->instructions[$index] as $instruction) {
                     if ($instruction->opcode === \Spp\Format\Opcode::THROW_) {
                         $this->throwing[$index] = true;

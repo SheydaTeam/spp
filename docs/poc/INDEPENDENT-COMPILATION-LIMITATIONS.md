@@ -1,6 +1,8 @@
 # Independent compilation limitations
 
-The unchanged entry starts its executable body with an `ABSPATH` check. The compiler requires `declare(strict_types=1)` before the named namespace and rejects it with `SPP_C_DECLARATION` at line 13, column 1. Its public Build API message is “A declaration or call target could not be linked.” The compiler diagnostic for the same location says “Start the source with <?php and declare(strict_types=1);.” Individual Build API checks rejected all 13 files with the same first code. Changing the header alone would leave the required dependencies below.
+> **Historical record.** The diagnostics and requirement statements below describe the compiler revision before the 2026-12-04 source-contract amendments. The strict-types declaration is now optional and the conventional `ABSPATH` guard is recognized, so the recorded header diagnostic and message no longer match current behavior. The cross-file, top-level, constant, inheritance, and callback limitations remain.
+
+The unchanged entry starts its executable body with an `ABSPATH` check. That compiler revision required `declare(strict_types=1)` before the named namespace and rejected it with `SPP_C_DECLARATION` at line 13, column 1. Its public Build API message was “A declaration or call target could not be linked.” The compiler diagnostic for the same location said “Start the source with <?php and declare(strict_types=1);.” Individual Build API checks rejected all 13 files with the same first code. Changing the header alone would leave the required dependencies below.
 
 | Dependency | Classification | Evidence and effect |
 | --- | --- | --- |

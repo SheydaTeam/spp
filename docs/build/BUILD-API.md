@@ -40,7 +40,7 @@ if ($result->isSuccessful()) {
 
 API v1 keeps the documented signatures, required fields, and meanings stable. Consumers should accept additional result fields and fields marked nullable. A breaking change requires a new API version. The API accepts and returns values without exposing compiler, IR, or VM state. [Configuration](BUILD-CONFIGURATION.md) · [Report schema](BUILD-MANIFEST.md)
 
-Source inputs may omit `declare(strict_types=1)`. The compiler still requires exact types for protected arguments and return values and rejects operations that would require PHP scalar coercion. [Source contract](../architecture/ADR/ADR-003-php-subset.md#source-contract)
+Source inputs may omit `declare(strict_types=1)` or declare `0` or `1`; the API accepts all three forms and never requires or injects the declaration. Each source unit's typing mode is recorded in its package, and weak scalar arguments, returns, and typed-property stores follow PHP's weak coercion rules while strict sources keep exact types. [Strict typing policy](../STRICT-TYPING-POLICY.md) · [Source contract](../architecture/ADR/ADR-003-php-subset.md#source-contract)
 
 ## Independent protected artifacts
 

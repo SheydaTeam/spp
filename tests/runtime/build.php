@@ -61,6 +61,7 @@ try {
     $context = testContext();
     $core = (new Generator())->generate((new Compiler())->compileFiles($root, [
         'tests/compatibility/semantic-source.php', 'tests/runtime/native-source.php',
+        'tests/runtime/weak-source.php',
     ]));
     writeFixture($output . '/core.spb', $builder->build($core->sections, manifest('core'), TEST_KEY, $signer, $context));
 
@@ -70,6 +71,12 @@ try {
     $wpContext = new ReadContext($context->keys(), Version::parse(Runtime::VERSION), null, $policy->bytecodePolicy());
     $poc = $builder->build($wp->sections, manifest('poc'), TEST_KEY, $signer, $wpContext);
     writeFixture($output . '/poc.spb', $poc);
+    $weakNative = (new Generator($policy))->generate((new Compiler($policy))->compile([
+        new \Spp\Compiler\Source\SourceFile('weak-native-source.php',
+            file_get_contents(__DIR__ . '/weak-native-source.php')),
+    ]));
+    writeFixture($output . '/weak-native.spb',
+        $builder->build($weakNative->sections, manifest('weak-native'), TEST_KEY, $signer, $wpContext));
     $tampered = $poc;
     $last = strlen($tampered) - 1;
     $tampered[$last] = chr(ord($tampered[$last]) ^ 1);

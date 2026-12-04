@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Spp\Build;
 
 use Spp\Compiler\Package\ReleaseSigner;
+use Spp\Compiler\Source\AbspathGuard;
 use Spp\Compiler\Source\SourceLoader;
 use Spp\Format\Spb\Keyring;
 use Spp\Format\Spb\PackageError;
@@ -53,13 +54,15 @@ final class ProtectedArtifactService
                     return new ProtectedArtifactSet(null, [], null, $result->diagnostics);
                 }
                 $headers = ArtifactBootstrap::headers($unit->source->contents);
-                $files[$source] = ArtifactBootstrap::php($source, $config->moduleId, $headers);
+                $guard = AbspathGuard::contains($unit->source->contents);
+                $files[$source] = ArtifactBootstrap::php($source, $config->moduleId, $headers, $guard);
                 $files[ArtifactLoader::packagePath($source)] = $result->artifact->packageBytes;
                 $records[] = [
                     'source' => $source,
                     'functions' => $unit->functions,
                     'classes' => $unit->classes,
                     'wordPressHeaders' => $headers,
+                    'wordPressGuard' => $guard,
                 ];
             }
             return $this->checked($product, $records, $files, $keys, $source);
@@ -102,7 +105,8 @@ final class ProtectedArtifactService
         $inputs = [];
         foreach ($units as $unit) {
             if (!is_array($unit) || !is_string($unit['source'] ?? null) || !is_array($unit['functions'] ?? null)
-                || !is_array($unit['classes'] ?? null) || !is_array($unit['wordPressHeaders'] ?? null)) {
+                || !is_array($unit['classes'] ?? null) || !is_array($unit['wordPressHeaders'] ?? null)
+                || !is_bool($unit['wordPressGuard'] ?? null)) {
                 throw new BuildInputError('The artifact manifest contains an invalid unit.');
             }
             $inputs[] = $unit['source'];
@@ -121,7 +125,8 @@ final class ProtectedArtifactService
             $path = ArtifactLoader::packagePath($source);
             [$functions, $classes] = ProtectedSourceUnit::exports($unit['functions'], $unit['classes']);
             $headers = ArtifactBootstrap::checked($unit['wordPressHeaders']);
-            $php = ArtifactBootstrap::php($source, $id, $headers);
+            $guard = $unit['wordPressGuard'];
+            $php = ArtifactBootstrap::php($source, $id, $headers, $guard);
             $bytes = $files[$path] ?? null;
             if (($files[$source] ?? null) !== $php || !is_string($bytes)) {
                 throw new BuildInputError('A bootstrap or signed package is missing or differs from its mapping.');
@@ -143,6 +148,7 @@ final class ProtectedArtifactService
             $manifestUnits[] = [
                 'source' => $source, 'artifactId' => $id, 'packageUuid' => Uuid::format($verified->manifest()->uuid()),
                 'functions' => $functions, 'classes' => $classes, 'wordPressHeaders' => $headers,
+                'wordPressGuard' => $guard,
                 'bootstrap' => ['path' => $source, 'size' => strlen($php), 'sha256' => hash('sha256', $php)],
                 'package' => ['path' => $path, 'size' => strlen($bytes), 'sha256' => $digest],
             ];

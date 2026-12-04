@@ -93,7 +93,7 @@ final class Verifier
             $symbol = $this->claim($class->symbol, Symbol::CLASS_, $used);
             $constructor = $this->module->functions[$class->constructor] ?? null;
             $this->need($constructor !== null && $constructor->owner === $classIndex
-                && $constructor->flags === FunctionDescriptor::CONSTRUCTOR,
+                && $constructor->baseFlags() === FunctionDescriptor::CONSTRUCTOR,
                 'Class constructor descriptor has the wrong owner or flag.');
             foreach ($class->properties as $property) {
                 $name = $this->claim($property->symbol, Symbol::PROPERTY, $used);
@@ -111,7 +111,8 @@ final class Verifier
             $this->need($function->offset === $next && $function->length > 0
                 && $function->length <= strlen($this->module->code) - $next, 'Function code ranges must be contiguous and in bounds.');
             $next += $function->length;
-            $this->need(in_array($function->flags, [0, 1, 2], true) && isset(Type::NAMES[$function->result])
+            $this->need(in_array($function->baseFlags(), [0, 1, 2], true)
+                && ($function->flags & ~(FunctionDescriptor::WEAK | 3)) === 0 && isset(Type::NAMES[$function->result])
                 && $function->result !== Type::CLOSURE, 'Invalid function flags or result type.');
             $owner = $function->owner === null ? null : ($this->module->classes[$function->owner] ?? null);
             $this->need($function->owner === null || $owner !== null, 'Unknown class owner.');
@@ -120,7 +121,7 @@ final class Verifier
             }
             $this->need($function->locals >= count($function->parameters) + count($function->captures) + (int) ($owner !== null),
                 'Function local count cannot hold its frame inputs.');
-            if ($function->flags === FunctionDescriptor::CLOSURE) {
+            if ($function->baseFlags() === FunctionDescriptor::CLOSURE) {
                 $name = $this->claim($function->symbol, Symbol::CLOSURE, $used);
                 $this->need($owner === null && $function->captures !== []
                     && count(array_filter($function->captures, static fn (int $type): bool => $type !== Type::STRING)) === 0
@@ -140,14 +141,14 @@ final class Verifier
                     $prefix = $this->module->symbols[$owner->symbol]->name . '::';
                     $method = Symbol::fold(substr($name, strlen($prefix)));
                     $this->need(str_starts_with($name, $prefix), 'Method symbol has the wrong owner.');
-                    if ($function->flags === FunctionDescriptor::CONSTRUCTOR) {
+                    if ($function->baseFlags() === FunctionDescriptor::CONSTRUCTOR) {
                         $this->need($method === '__construct' && $owner->constructor === $index && $function->result === Type::VOID,
                             'Invalid constructor descriptor.');
                     } else {
                         $this->need(!str_starts_with($method, '__'), 'Unsupported magic method.');
                     }
                 } else {
-                    $this->need($function->flags === FunctionDescriptor::ORDINARY, 'Free function has an invalid flag.');
+                    $this->need($function->baseFlags() === FunctionDescriptor::ORDINARY, 'Free function has an invalid flag.');
                 }
             }
             $routines[$name] = $index;
@@ -240,7 +241,7 @@ final class Verifier
         $this->need($pops <= $height, 'Operand stack underflow.');
         $this->work->charge($pops + $height);
         $args = $pops === 0 ? [] : array_splice($state->stack, -$pops);
-        $constructor = $function->flags === FunctionDescriptor::CONSTRUCTOR;
+        $constructor = $function->baseFlags() === FunctionDescriptor::CONSTRUCTOR;
         if ($constructor) {
             $this->need(!in_array($opcode, [Opcode::OBJECT_NEW, Opcode::METHOD_CALL, Opcode::FUNCTION_CALL,
                 Opcode::NATIVE_CALL, Opcode::METHOD_CALLBACK], true), 'Constructor may not perform this operation.');
@@ -296,10 +297,10 @@ final class Verifier
             case Opcode::OBJECT_NEW:
             case Opcode::METHOD_CALL:
             case Opcode::FUNCTION_CALL:
-                $state->stack[] = $this->protectedCall($index, $opcode, $operand, $args);
+                $state->stack[] = $this->protectedCall($index, $opcode, $operand, $args, $function->isWeak());
                 break;
             case Opcode::NATIVE_CALL:
-                $state->stack[] = $this->nativeCall($operand, $args);
+                $state->stack[] = $this->nativeCall($function, $operand, $args);
                 break;
             case Opcode::CLOSURE_CREATE:
                 $this->types($args, $closure->captures);
@@ -308,7 +309,7 @@ final class Verifier
             case Opcode::METHOD_CALLBACK:
                 $method = $this->module->functions[$operand] ?? null;
                 $this->need($method !== null && $method->owner !== null && $method->owner === $function->owner
-                    && $method->flags === FunctionDescriptor::ORDINARY && $args[0]->type === ValueProof::OBJECT
+                    && $method->baseFlags() === FunctionDescriptor::ORDINARY && $args[0]->type === ValueProof::OBJECT
                     && $args[0]->receiver && $args[0]->owner === $method->owner, 'Invalid method callback target or receiver.');
                 $shape = Type::callback($method->parameters, $method->result);
                 $this->need($shape !== 0, 'Invalid method callback signature.');
@@ -318,7 +319,7 @@ final class Verifier
                 $returns = $function->result !== Type::VOID;
                 $this->need($state->stack === [] && $operand === (int) $returns, 'Wrong return flag or stack height.');
                 if ($returns) {
-                    $this->types($args, [$function->result]);
+                    $this->types($args, [$function->result], $function->isWeak());
                 }
                 if ($constructor) {
                     $properties = $this->module->classes[$function->owner]->properties;
@@ -341,13 +342,15 @@ final class Verifier
         $receiver = $args[0];
         $this->need($property !== null && $owner === $function->owner
             && $receiver->type === ValueProof::OBJECT && $receiver->owner === $owner, 'Invalid private property reference or receiver.');
-        $constructor = $function->flags === FunctionDescriptor::CONSTRUCTOR;
+        $constructor = $function->baseFlags() === FunctionDescriptor::CONSTRUCTOR;
         if ($constructor) {
             $this->need($receiver->receiver && ($store || isset($state->initialized[$symbol])),
                 'Constructor property access needs the implicit instance and initialized reads.');
         }
         if ($store) {
-            $this->need($args[1]->type === $property->type && $args[1]->shape === $property->callback, 'Wrong property type or callback shape.');
+            $this->need(($args[1]->type === $property->type
+                    || ($function->isWeak() && Type::coercible($args[1]->type, $property->type)))
+                && $args[1]->shape === $property->callback, 'Wrong property type or callback shape.');
             if ($constructor) {
                 $state->initialized[$symbol] = true;
             }
@@ -357,7 +360,7 @@ final class Verifier
     }
 
     /** @param list<ValueProof> $args */
-    private function protectedCall(int $site, int $opcode, int $index, array $args): ValueProof
+    private function protectedCall(int $site, int $opcode, int $index, array $args, bool $weak): ValueProof
     {
         if ($opcode === Opcode::OBJECT_NEW) {
             $class = $this->module->classes[$index] ?? null;
@@ -368,7 +371,7 @@ final class Verifier
         } else {
             $targetIndex = $index;
             $target = $this->module->functions[$targetIndex] ?? null;
-            $this->need($target !== null && $target->flags === FunctionDescriptor::ORDINARY
+            $this->need($target !== null && $target->baseFlags() === FunctionDescriptor::ORDINARY
                 && (($target->owner === null) === ($opcode === Opcode::FUNCTION_CALL)), 'Invalid protected function or method reference.');
             if ($opcode === Opcode::METHOD_CALL) {
                 $receiver = array_shift($args);
@@ -376,13 +379,13 @@ final class Verifier
             }
             $result = new ValueProof($target->result === Type::VOID ? ValueProof::NULL_ : $target->result);
         }
-        $this->types($args, $target->parameters);
+        $this->types($args, $target->parameters, $weak);
         $this->calls[$site][$targetIndex] = true;
         return $result;
     }
 
     /** @param list<ValueProof> $args */
-    private function nativeCall(int $index, array $args): ValueProof
+    private function nativeCall(FunctionDescriptor $function, int $index, array $args): ValueProof
     {
         $capability = $this->module->imports[$index] ?? null;
         $this->need($capability !== null && $capability !== Capability::EXCEPTION, 'Invalid native call capability.');
@@ -390,13 +393,17 @@ final class Verifier
         $this->need(count($args) === $arity && $args[0]->literal !== null
             && $this->policy->hook($capability, $args[0]->literal), 'Wrong arity or unapproved literal hook.');
         if ($shape === 0) {
-            $this->types($args, [Type::STRING, Type::STRING]);
+            $this->types($args, [Type::STRING, Type::STRING], $function->isWeak());
         } else {
+            $priority = $args[2]->type === Type::INT
+                || ($function->isWeak() && Type::coercible($args[2]->type, Type::INT));
             $this->need(in_array($args[1]->type, [Type::CLOSURE, ValueProof::CALLBACK], true) && $args[1]->shape === $shape
-                && $args[2]->type === Type::INT, 'Wrong native callback shape or priority.');
+                && $priority, 'Wrong native callback shape or priority.');
             if ($arity === 4) {
                 $expected = $shape === 1 ? 0 : 2;
-                $this->need($args[3]->type === Type::INT && $args[3]->min === $expected && $args[3]->max === $expected,
+                $accepted = $args[3]->type === Type::INT
+                    || ($function->isWeak() && Type::coercible($args[3]->type, Type::INT));
+                $this->need($accepted && $args[3]->min === $expected && $args[3]->max === $expected,
                     'Wrong native accepted-argument count.');
             }
         }
@@ -404,11 +411,12 @@ final class Verifier
     }
 
     /** @param list<ValueProof> $values @param list<int> $types */
-    private function types(array $values, array $types): void
+    private function types(array $values, array $types, bool $weak = false): void
     {
         $this->need(count($values) === count($types), 'Wrong stack argument count.');
         foreach ($types as $index => $type) {
-            $this->need($values[$index]->type === $type, 'Wrong stack argument type.');
+            $this->need($values[$index]->type === $type
+                || ($weak && Type::coercible($values[$index]->type, $type)), 'Wrong stack argument type.');
         }
     }
 

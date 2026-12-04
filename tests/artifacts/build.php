@@ -101,14 +101,27 @@ try {
         $optional = $service->build($product, [$unit], $keys, $signer);
         confirm($optional->isSuccessful(), 'A protected source can omit strict types or explicitly disable it.');
         $service->validate($optional, $product, $keys);
-        confirm($optional->manifest === $single->manifest && $optional->deploymentFiles() === $single->deploymentFiles(),
-            'Source directives produce identical deployment bytes for code that uses exact types.');
+        confirm($optional->files['plugin.php'] === $single->files['plugin.php'],
+            'The generated bootstrap is independent of the source typing mode.');
+        confirm($optional->files['plugin.spb'] !== $single->files['plugin.spb'],
+            'The package records a different typing mode for the source unit.');
     }
     confirm(array_keys($single->files) === ['plugin.php', 'plugin.spb'], 'Single artifact names.');
     confirm(!str_contains($single->files['plugin.php'], 'Internal note')
         && !str_contains($single->files['plugin.php'], 'plugin-value')
         && !preg_match('/\beval\s*\(/', $single->files['plugin.php']), 'Bootstrap only loads its artifact.');
     confirm($single->manifest['units'][0]['wordPressHeaders']['License'] === 'ISC', 'Plugin metadata recorded.');
+    confirm($single->manifest['units'][0]['wordPressGuard'] === false, 'A source without the access guard records none.');
+    $guardedPlugin = new ProtectedSourceUnit(new SourceFile('guarded-plugin.php', str_replace(
+        "namespace Fixture\\Plugin;",
+        "namespace Fixture\\Plugin;\nif (!defined('ABSPATH')) { exit; }",
+        $pluginSource)), ['Fixture\\Plugin\\label']);
+    $guardedSet = $service->build($product, [$guardedPlugin], $keys, $signer);
+    confirm($guardedSet->isSuccessful() && $guardedSet->manifest['units'][0]['wordPressGuard'] === true,
+        'The WordPress access guard is accepted and recorded.');
+    confirm(str_contains($guardedSet->files['guarded-plugin.php'], "if (!defined('ABSPATH')) { exit; }"),
+        'The access guard is preserved as native glue.');
+    $service->validate($guardedSet, $product, $keys);
     publishFixture($single, $argv[1] . '/single');
     $config = $product->forPath('plugin.php');
     $verified = (new BuildService())->verifyArtifact($single->files['plugin.spb'], $config, $keys,
@@ -140,6 +153,23 @@ try {
     $other = $service->build($otherProduct, [$plugin], new Keyring('other-fixture', $keys->publicKeys()), $signer);
     confirm($other->isSuccessful(), 'Second product build.');
     publishFixture($other, $argv[1] . '/other');
+
+    $weak = new ProtectedSourceUnit(new SourceFile('Weak.php', <<<'SOURCE'
+<?php
+namespace Fixture\Weak;
+function toInt(int $value): int { return $value; }
+function argument(): int { return toInt("42"); }
+function returned(): int { return "34"; }
+final class Box {
+    private string $value;
+    public function __construct() { $this->value = 7; }
+    public function value(): string { return $this->value; }
+}
+SOURCE), ['Fixture\Weak\argument', 'Fixture\Weak\returned'], ['Fixture\Weak\Box' => ['value']]);
+    $weakSet = $service->build($product, [$weak], $keys, $signer);
+    confirm($weakSet->isSuccessful(), 'Weak artifact build ' . json_encode($weakSet));
+    $service->validate($weakSet, $product, $keys);
+    publishFixture($weakSet, $argv[1] . '/weak');
 
     $wp = json_decode(file_get_contents($root . '/tests/build/wordpress.json'), true, 16, JSON_THROW_ON_ERROR)['build'];
     unset($wp['moduleId']);

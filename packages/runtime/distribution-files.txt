@@ -21,6 +21,7 @@ packages/runtime/src/RuntimeError.php
 packages/runtime/src/VM/Machine.php
 packages/runtime/src/VM/State.php
 packages/runtime/src/VM/Value.php
+packages/runtime/src/VM/WeakValue.php
 packages/runtime/vendor/sodium-compat-1.25.1/Core/Curve25519.php
 packages/runtime/vendor/sodium-compat-1.25.1/Core/Curve25519/Fe.php
 packages/runtime/vendor/sodium-compat-1.25.1/Core/Curve25519/Ge/Cached.php

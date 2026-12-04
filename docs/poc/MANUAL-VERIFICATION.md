@@ -124,7 +124,7 @@ jq -e '
   2>&1 | tee "$scratch/independent-profile.log"
 ```
 
-Expected evidence is `BLOCKED: complete-set Build API result for 13 unchanged units on PHP 8.5.13`, process exit `3`, and `true` from `jq`. The first diagnostic says `A declaration or call target could not be linked.` The underlying source check requires an initial `declare(strict_types=1)`. The profile probe prints `SUPPORTED` or `UNSUPPORTED` for each case and exits `0` when all classifications match. The recorded cases include cross-file classes and functions, shared constants, relative includes, and the four-argument WordPress date callback. [Observed diagnostics](PERSIAN-CALENDAR-BUILD-ATTEMPT.json) · [Observed probe output](PERSIAN-CALENDAR-TEST-LOG.txt)
+Expected evidence is `BLOCKED: complete-set Build API result for 13 unchanged units on PHP 8.5.13`, process exit `3`, and `true` from `jq`. The first diagnostic says `A declaration or call target could not be linked.` The underlying source check in that recorded run requires an initial `declare(strict_types=1)`; the 2026-12-04 amendment makes the declaration optional, so the current first diagnostic may differ while the cross-file dependency limitations remain. The profile probe prints `SUPPORTED` or `UNSUPPORTED` for each case and exits `0` when all classifications match. The recorded cases include cross-file classes and functions, shared constants, relative includes, and the four-argument WordPress date callback. [Observed diagnostics](PERSIAN-CALENDAR-BUILD-ATTEMPT.json) · [Observed probe output](PERSIAN-CALENDAR-TEST-LOG.txt)
 
 ## 4. Verify the separate SPB control artifacts
 

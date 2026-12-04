@@ -6,6 +6,7 @@ namespace Spp\Compiler\Source;
 use PhpParser\Error;
 use PhpParser\ErrorHandler\Collecting;
 use PhpParser\Node;
+use PhpParser\Node\Scalar;
 use PhpParser\Node\Stmt;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
@@ -15,12 +16,17 @@ use PhpParser\Token;
 use Spp\Compiler\CompilationException;
 use Spp\Compiler\Diagnostic;
 use Spp\Compiler\DiagnosticCode;
+use Spp\Compiler\TypingMode;
 
 final readonly class ParsedSource
 {
     /** @param list<Stmt> $statements @param list<Token> $tokens */
-    public function __construct(public SourceFile $source, public array $statements, public array $tokens)
-    {
+    public function __construct(
+        public SourceFile $source,
+        public array $statements,
+        public array $tokens,
+        public TypingMode $typingMode = TypingMode::Strict,
+    ) {
     }
 
     public function location(Node $node): SourceRange
@@ -50,7 +56,17 @@ final class ParserAdapter
         if ($errors->hasErrors()) {
             throw new CompilationException($this->diagnostics($source, $errors, DiagnosticCode::Syntax, 'source'));
         }
-        return new ParsedSource($source, $statements ?? [], $parser->getTokens());
+        $statements ??= [];
+        $typingMode = TypingMode::Weak;
+        $header = $statements[0] ?? null;
+        if ($header instanceof Stmt\Declare_) {
+            $option = $header->declares[0] ?? null;
+            if ($option !== null && strtolower($option->key->toString()) === 'strict_types'
+                && $option->value instanceof Scalar\Int_ && $option->value->value === 1) {
+                $typingMode = TypingMode::Strict;
+            }
+        }
+        return new ParsedSource($source, $statements, $parser->getTokens(), $typingMode);
     }
 
     public function normalize(ParsedSource $parsed): ParsedSource
@@ -66,7 +82,7 @@ final class ParserAdapter
                 'namespace',
             ));
         }
-        return new ParsedSource($parsed->source, $statements, $parsed->tokens);
+        return new ParsedSource($parsed->source, $statements, $parsed->tokens, $parsed->typingMode);
     }
 
     /** @return non-empty-list<Diagnostic> */

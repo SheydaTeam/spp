@@ -100,10 +100,30 @@ try {
     }
     rejects([new SourceFile('late-directive.php', '<?php namespace Fixture; declare(strict_types=1);')],
         'source', DiagnosticCode::UnsupportedSyntax);
-    rejects([new SourceFile('weak-call.php', $withoutDirective . $routine . ' function caller(): int { return value("12"); }')],
-        'type', DiagnosticCode::UnsupportedSemantics);
-    rejects([new SourceFile('weak-return.php', $withoutDirective . 'function value(): int { return "12"; }')],
-        'flow', DiagnosticCode::UnsupportedSemantics);
+    $weak = $compiler->compile([new SourceFile('weak-call.php',
+        $withoutDirective . $routine . ' function caller(): int { return value("12"); }')]);
+    check($weak->modules[0]->typingMode === \Spp\Compiler\TypingMode::Weak
+        && $weak->modules[0]->declarations[1]->blocks[0]->terminator->value instanceof IR\FunctionCall,
+        'Weak call-site mode is recorded');
+    $weakReturn = $compiler->compile([new SourceFile('weak-return.php',
+        $withoutDirective . 'function value(): int { return "12"; }')]);
+    check($weakReturn->modules[0]->declarations[0]->blocks[0]->terminator instanceof IR\ReturnValue,
+        'A weak callee records its return mode');
+    $wpWeak = new Compiler(NativePolicy::wordPressReference());
+    $wpWeak->compile([new SourceFile('weak-native.php', "<?php\nnamespace Fixture;\n"
+        . "function dispatch(): void { \\do_action('spp_poc_labels_refreshed', 7); }\n")]);
+    check(true, 'Weak native arguments accept a scalar conversion');
+    try {
+        (new Compiler(NativePolicy::wordPressReference()))->compile([new SourceFile('strict-native.php',
+            "<?php\ndeclare(strict_types=1);\nnamespace Fixture;\nfunction dispatch(): void { \\do_action('spp_poc_labels_refreshed', 7); }\n")]);
+        throw new RuntimeException('Strict native arguments should reject a scalar conversion.');
+    } catch (CompilationException $error) {
+        check($error->diagnostics[0]->featureId === 'native-import', 'Strict native conversion is rejected at its call site');
+    }
+    rejects([new SourceFile('strict-call.php', '<?php declare(strict_types=1);' . substr($withoutDirective, 5)
+        . $routine . ' function caller(): int { return value("12"); }')], 'type', DiagnosticCode::UnsupportedSemantics);
+    rejects([new SourceFile('strict-return.php', '<?php declare(strict_types=1);' . substr($withoutDirective, 5)
+        . 'function value(): int { return "12"; }')], 'flow', DiagnosticCode::UnsupportedSemantics);
 
     $guarded = new SourceFile('guarded.php', "<?php\nif (!defined('ABSPATH')) { exit; }\n");
     $declarationErrors = array_values(array_filter(rejects([$guarded], 'namespace', DiagnosticCode::Declaration),
@@ -112,6 +132,21 @@ try {
         && $declarationErrors[0]->location->startLine === 1 && $declarationErrors[0]->featureId === 'namespace'
         && $declarationErrors[0]->message === 'Declare a named namespace.',
         'The global guard still requires a named namespace');
+
+    $guardedInside = source(<<<'SOURCE'
+use function Fixture\label as text;
+if (!defined('ABSPATH')) exit;
+function f(): void { }
+SOURCE, 'inner-guard.php', 'Fixture');
+    check($compiler->compile([$guardedInside])->modules[0]->declarations[0]->symbol === 'Fixture\\f',
+        'The WordPress access guard is accepted inside the namespace');
+    foreach ([
+        "<?php\nnamespace Fixture;\nif (!defined('WPINC')) { exit; }\nfunction f(): void {}",
+        "<?php\nnamespace Fixture;\nif (defined('ABSPATH')) { exit; }\nfunction f(): void {}",
+        "<?php\nnamespace Fixture;\nif (!defined('ABSPATH')) { exit(1); }\nfunction f(): void {}",
+    ] as $invalidGuard) {
+        rejects([new SourceFile('bad-guard.php', $invalidGuard)], 'source', DiagnosticCode::UnsupportedSyntax);
+    }
 
     $multi = new SourceFile('multi.php', <<<'SOURCE'
 <?php
@@ -157,7 +192,7 @@ SOURCE);
         'ThrowInvalidArgument', 'StoreProperty', 'ClosureCreate', 'NativeCall', 'MethodCallback',
         'PropertyRead', 'ReturnValue', 'Binary', 'LocalRead', 'Literal', 'Discard',
     ]);
-    check(hash('sha256', $pocJson) === 'cc5debe6d08e65bdff3166626e33a675f20f9b41548bbb31ecbe336aa86674f6',
+    check(hash('sha256', $pocJson) === '14ef1065a6f24606b590831bddaae0b13f5b9cf4bf8e444a77d7520ee87202cd',
         'Reference IR serialization matches the golden digest');
     $class = $poc->modules[0]->declarations[0];
     check($class->symbol === 'Sheyda\Spp\Fixture\LabelFilter'
@@ -195,6 +230,32 @@ function compute(bool $flag): string {
     return $value;
 }
 SOURCE, 'b.php', 'Different');
+    $elseif = $compiler->compile([source(<<<'SOURCE'
+function choose(int $value): string {
+    if ($value === 0) {
+        return 'zero';
+    } elseif ($value === 1) {
+        return 'one';
+    } else {
+        return 'many';
+    }
+}
+function assign(bool $first, bool $second): int {
+    if ($first) {
+        $value = 1;
+    } elseif ($second) {
+        $value = 2;
+    } else {
+        $value = 3;
+    }
+    return $value;
+}
+SOURCE, 'elseif.php')]);
+    $elseifIr = $serializer->serialize($elseif);
+    expectNodes($elseifIr, ['Branch', 'ReturnValue', 'Jump', 'StoreLocal']);
+    check(substr_count($elseifIr, '"node": "Branch"') === 4, 'Elseif lowers one branch per condition.');
+    rejects([source('function incomplete(bool $first, bool $second): int { if ($first) { $value = 1; } elseif ($second) { $value = 2; } return $value; }', 'elseif-incomplete.php')],
+        'local', DiagnosticCode::UnsupportedSemantics);
     $program = $compiler->compile([$b, $a]);
     $ir = $serializer->serialize($program);
     expectNodes($ir, ['Import', 'ObjectCreate', 'MethodCall', 'FunctionCall', 'Jump', 'StoreLocal']);
@@ -211,8 +272,12 @@ SOURCE, 'b.php', 'Different');
         'Signed integers and arbitrary bytes are preserved by serialization');
     $values = $native->modules[0]->declarations[0];
     $ret = $values->blocks[3]->terminator->value;
-    check($ret instanceof IR\ListValue && count($ret->items) === 9 && $ret->items[7]->operator === IR\Operator::Identical,
-        'IR models the ordered list and distinguishes strict identity from loose comparison');
+    check($ret instanceof IR\ListValue && count($ret->items) === 12 && $ret->items[7]->operator === IR\Operator::Identical
+        && $ret->items[9] instanceof IR\Binary && $ret->items[9]->operator === IR\Operator::Identical
+        && $ret->items[9]->right instanceof IR\Literal && $ret->items[9]->right->value === false
+        && $ret->items[10] instanceof IR\Binary && $ret->items[10]->left instanceof IR\Binary
+        && $ret->items[10]->right instanceof IR\Literal && $ret->items[10]->right->value === false,
+        'IR models the ordered list, boolean negation and strict identity from negative identity');
     $ignored = $values->blocks[3]->operations[3]->value;
     check($ignored instanceof IR\FunctionCall && $ignored->type === IR\ValueType::Null,
         'A void call yields PHP null at the expression site');
@@ -246,6 +311,8 @@ SOURCE);
         ['function', 'function f(): int { return 1; } function g(): int { return f(1); }', DiagnosticCode::UnsupportedSemantics],
         ['operator', 'function f(): int { return 9223372036854775807 + 1; }', DiagnosticCode::UnsupportedSemantics],
         ['operator', 'function f(int $v): int { return $v * 2; }', DiagnosticCode::UnsupportedSemantics],
+        ['operator', 'function f(int $v): bool { return !$v; }', DiagnosticCode::UnsupportedSemantics],
+        ['operator', 'function a(): bool { return true; } function b(): bool { return !a() !== false; }', DiagnosticCode::UnsupportedSemantics],
         ['operator', 'function f(): int { return 1; } function g(): int { return f() + f(); }', DiagnosticCode::UnsupportedSemantics],
         ['literal.scalar', 'function f(): int { return 0o10; }', DiagnosticCode::UnsupportedSyntax],
         ['other-literal', 'function f(): void { 2.1; }', DiagnosticCode::UnsupportedSyntax],

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Spp\Compiler\IR;
 
 use Spp\Compiler\Source\SourceRange;
+use Spp\Compiler\TypingMode;
 
 enum ValueType: string
 {
@@ -120,8 +121,13 @@ final readonly class Program
 final readonly class Module extends Node
 {
     /** @param list<Import> $imports @param list<Routine|ClassDeclaration> $declarations */
-    public function __construct(SourceRange $location, public string $namespace, public array $imports, public array $declarations)
-    {
+    public function __construct(
+        SourceRange $location,
+        public string $namespace,
+        public array $imports,
+        public array $declarations,
+        public TypingMode $typingMode = TypingMode::Strict,
+    ) {
         parent::__construct($location);
     }
 }
@@ -183,6 +189,7 @@ final readonly class Routine extends Node
         public array $locals,
         public array $blocks,
         public array $closures,
+        public TypingMode $typingMode = TypingMode::Strict,
     ) {
         parent::__construct($location);
     }

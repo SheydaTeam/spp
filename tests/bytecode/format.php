@@ -34,10 +34,10 @@ function rejects(callable $action, string $text): void
 }
 
 /** @return array<string, string> */
-function sections(string $code, array $constants = [], int $result = Type::VOID, int $locals = 0): array
+function sections(string $code, array $constants = [], int $result = Type::VOID, int $locals = 0, int $flags = 0): array
 {
     return ModuleCodec::encode(new Module($constants, [new Symbol(Symbol::FUNCTION_, 'Fixture\run')], [], [
-        new FunctionDescriptor(0, null, 0, $result, [], [], $locals, 0, strlen($code)),
+        new FunctionDescriptor(0, null, $flags, $result, [], [], $locals, 0, strlen($code)),
     ], $code, []));
 }
 
@@ -101,6 +101,9 @@ try {
     $verifier = new Verifier();
     $valid = sections($const() . $dup . $pop . $retValue, [false, 0, null, "\x00\xff", PHP_INT_MIN], Type::BOOL);
     check(ModuleCodec::encode($verifier->verify($valid)->module) === $valid, 'Module encoding round trip failed.');
+    $weak = sections($const() . $retValue, [1], Type::INT, 0, FunctionDescriptor::WEAK);
+    check(ModuleCodec::encode($verifier->verify($weak)->module) === $weak, 'Weak function flag round trip failed.');
+    rejects(static fn () => $verifier->verify(sections($ret, [], Type::VOID, 0, 8)), 'Invalid function flags');
     $verifier->verify(sections($const() . $conditional(13) . $const(1) . $retValue . $const(2) . $retValue,
         [false, 42, 27], Type::INT));
 

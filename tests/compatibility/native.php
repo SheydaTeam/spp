@@ -19,6 +19,9 @@ foreach ([true, false] as $flag) {
         null,
         false,
         PHP_INT_MIN,
+        !$flag,
+        true,
+        false,
     ];
     if (\Spp\Fixture\PhaseOne\values($flag) !== $expected) {
         fwrite(STDERR, "Native PHP values diverged from the Phase 1 semantic fixture.\n");

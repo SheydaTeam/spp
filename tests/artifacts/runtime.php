@@ -55,6 +55,12 @@ $entry = $single . '/plugin.php';
 $artifact = require $entry;
 confirm($artifact->invoke('Fixture\Plugin\label') === 'plugin-value', 'Single build works in its own layout.');
 $artifact->close();
+$weak = require $root . '/weak/Weak.php';
+confirm($weak->invoke('Fixture\Weak\argument') === 42, 'Weak distributed artifact coerces a protected argument.');
+confirm($weak->invoke('Fixture\Weak\returned') === 34, 'Weak distributed artifact coerces a protected return.');
+$box = $weak->construct('Fixture\Weak\Box');
+confirm($weak->invokeMethod($box, 'value') === '7', 'Weak distributed artifact coerces a typed-property store.');
+$weak->close();
 if ($argc === 3) {
     define('ABSPATH', rtrim($argv[2], '/') . '/');
     define('WPINC', 'wp-includes');

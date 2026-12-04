@@ -54,7 +54,7 @@ final class Machine
     }
 
     /** @param list<mixed> $args */
-    public function construct(LoadedModule $loaded, int $class, array $args, ExecutionBudget $budget, bool $host): VmObject
+    public function construct(LoadedModule $loaded, int $class, array $args, ExecutionBudget $budget, bool $host, bool $weak = false): VmObject
     {
         $entry = $loaded->package->module()->module->classes[$class] ?? null;
         if ($entry === null || (!$host && isset($loaded->throwing[$entry->constructor]))) {
@@ -65,7 +65,7 @@ final class Machine
         }
         $budget->allocate(0, 1);
         $object = new VmObject($loaded, $class);
-        $this->call($loaded, $entry->constructor, $args, $budget, $object);
+        $this->call($loaded, $entry->constructor, $args, $budget, $object, [], $weak);
         if (count($object->properties) !== count($entry->properties)) {
             throw new RuntimeError(RuntimeError::BYTECODE);
         }
@@ -82,6 +82,7 @@ final class Machine
         ExecutionBudget $budget,
         ?VmObject $receiver = null,
         array $captures = [],
+        bool $weak = false,
     ): mixed {
         $module = $loaded->package->module()->module;
         $function = $module->functions[$index] ?? throw new RuntimeError(RuntimeError::BYTECODE);
@@ -93,13 +94,13 @@ final class Machine
             }
             if ($function->owner === null ? $receiver !== null : (
                 $receiver === null || $receiver->module !== $loaded || $receiver->class !== $function->owner
-                || $receiver->initialized === ($function->flags === FunctionDescriptor::CONSTRUCTOR)
+                || $receiver->initialized === ($function->baseFlags() === FunctionDescriptor::CONSTRUCTOR)
             )) {
                 throw new RuntimeError(RuntimeError::BYTECODE);
             }
             $inputs = $receiver === null ? [] : [$receiver];
             foreach ($function->parameters as $position => $type) {
-                Value::type($type, $args[$position], $budget);
+                $args[$position] = Value::coerce($type, $args[$position], $weak, $budget);
                 $inputs[] = $args[$position];
             }
             foreach ($function->captures as $position => $type) {
@@ -134,7 +135,7 @@ final class Machine
                 $captures = 0;
                 if ($opcode === Opcode::CLOSURE_CREATE) {
                     $target = $module->functions[$operand] ?? null;
-                    if ($target === null || $target->flags !== FunctionDescriptor::CLOSURE) {
+                    if ($target === null || $target->baseFlags() !== FunctionDescriptor::CLOSURE) {
                         throw new RuntimeError(RuntimeError::BYTECODE);
                     }
                     $captures = count($target->captures);
@@ -151,7 +152,7 @@ final class Machine
                     $budget->allocate(8 * $pops, 1);
                 }
                 $args = $frame->take($pops);
-                if ($function->flags === FunctionDescriptor::CONSTRUCTOR && in_array($opcode, [
+                if ($function->baseFlags() === FunctionDescriptor::CONSTRUCTOR && in_array($opcode, [
                     Opcode::OBJECT_NEW, Opcode::METHOD_CALL, Opcode::FUNCTION_CALL, Opcode::NATIVE_CALL, Opcode::METHOD_CALLBACK,
                 ], true)) {
                     throw new RuntimeError(RuntimeError::BYTECODE);
@@ -228,7 +229,7 @@ final class Machine
                         $frame->push($args[0][$operand]);
                         break;
                     case Opcode::OBJECT_NEW:
-                        $frame->push($this->construct($loaded, $operand, $args, $budget, false));
+                        $frame->push($this->construct($loaded, $operand, $args, $budget, false, $function->isWeak()));
                         break;
                     case Opcode::PROPERTY_GET:
                     case Opcode::PROPERTY_SET:
@@ -250,7 +251,7 @@ final class Machine
                                     throw new RuntimeError(RuntimeError::TYPE);
                                 }
                             } else {
-                                Value::type($property->type, $args[1], $budget);
+                                $args[1] = Value::coerce($property->type, $args[1], $function->isWeak(), $budget);
                             }
                             $object->properties[$operand] = $args[1];
                         }
@@ -259,15 +260,15 @@ final class Machine
                     case Opcode::FUNCTION_CALL:
                         $target = $module->functions[$operand] ?? null;
                         $object = $opcode === Opcode::METHOD_CALL ? array_shift($args) : null;
-                        if ($target === null || $target->flags !== FunctionDescriptor::ORDINARY
+                        if ($target === null || $target->baseFlags() !== FunctionDescriptor::ORDINARY
                             || (($opcode === Opcode::METHOD_CALL) !== ($target->owner !== null))
                             || ($opcode === Opcode::METHOD_CALL && !$object instanceof VmObject)) {
                             throw new RuntimeError(RuntimeError::BYTECODE);
                         }
-                        $frame->push($this->call($loaded, $operand, $args, $budget, $object));
+                        $frame->push($this->call($loaded, $operand, $args, $budget, $object, [], $function->isWeak()));
                         break;
                     case Opcode::NATIVE_CALL:
-                        $frame->push($this->native($loaded, $operand, $args, $budget));
+                        $frame->push($this->native($loaded, $operand, $args, $budget, $function->isWeak()));
                         break;
                     case Opcode::CLOSURE_CREATE:
                         foreach ($args as $value) {
@@ -280,7 +281,7 @@ final class Machine
                         $object = $args[0];
                         if ($target === null || !$object instanceof VmObject || $object !== $receiver
                             || !$object->initialized || $object->class !== $target->owner
-                            || $target->flags !== FunctionDescriptor::ORDINARY) {
+                            || $target->baseFlags() !== FunctionDescriptor::ORDINARY) {
                             throw new RuntimeError(RuntimeError::BYTECODE);
                         }
                         $handle = ($object->callbacks[$operand] ?? null)?->get();
@@ -295,11 +296,10 @@ final class Machine
                             throw new RuntimeError(RuntimeError::BYTECODE);
                         }
                         $value = $args[0] ?? null;
-                        Value::type($function->result, $value, $budget);
-                        return $value;
+                        return Value::coerce($function->result, $value, $function->isWeak(), $budget);
                     case Opcode::THROW_:
                         $message = $module->constants[$operands[1]] ?? null;
-                        if ($function->flags !== FunctionDescriptor::CONSTRUCTOR || $frame->height() !== 0
+                        if ($function->baseFlags() !== FunctionDescriptor::CONSTRUCTOR || $frame->height() !== 0
                             || ($module->imports[$operand] ?? null) !== Capability::EXCEPTION || !is_string($message)
                             || !$loaded->config->imports()->message($message)) {
                             throw new RuntimeError(RuntimeError::BYTECODE);
@@ -343,7 +343,7 @@ final class Machine
     }
 
     /** @param list<mixed> $args */
-    private function native(LoadedModule $loaded, int $index, array $args, ExecutionBudget $budget): mixed
+    private function native(LoadedModule $loaded, int $index, array $args, ExecutionBudget $budget, bool $weak): mixed
     {
         $id = $loaded->package->module()->module->imports[$index] ?? null;
         if ($id === null || $id === Capability::EXCEPTION || !isset(Capability::TABLE[$id])) {
@@ -355,10 +355,14 @@ final class Machine
         }
         Value::type(Type::STRING, $args[0], $budget);
         if ($shape === 0) {
-            Value::type(Type::STRING, $args[1], $budget);
+            $args[1] = Value::coerce(Type::STRING, $args[1], $weak, $budget);
         } else {
+            $args[2] = Value::coerce(Type::INT, $args[2], $weak, $budget);
+            if ($arity === 4) {
+                $args[3] = Value::coerce(Type::INT, $args[3], $weak, $budget);
+            }
             if (!$args[1] instanceof CallbackHandle || $this->bound($args[1])->shape !== $shape
-                || $this->bound($args[1])->module !== $loaded || !is_int($args[2])
+                || $this->bound($args[1])->module !== $loaded
                 || ($arity === 4 && $args[3] !== ($shape === 1 ? 0 : 2))) {
                 throw new RuntimeError(RuntimeError::BYTECODE);
             }

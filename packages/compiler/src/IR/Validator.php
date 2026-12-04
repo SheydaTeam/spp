@@ -11,6 +11,7 @@ use Spp\Compiler\Scope;
 use Spp\Compiler\Source\SourceFile;
 use Spp\Compiler\Source\SourceRange;
 use Spp\Compiler\SymbolName;
+use Spp\Compiler\Typing;
 use Spp\Compiler\Value;
 
 final class Validator
@@ -209,8 +210,12 @@ final class Validator
                 $this->check($term->whenTrue !== $term->whenFalse, $term, 'A branch needs two distinct successors.');
                 $targets = [$term->whenTrue, $term->whenFalse];
             } elseif ($term instanceof ReturnValue) {
-                $value = $term->value === null ? ValueType::Void : $this->infer($routine, $state, $term->value)->type;
-                $this->check($value === $routine->returnType, $term, 'Return type differs from its declaration.');
+                $value = $term->value === null ? null : $this->infer($routine, $state, $term->value);
+                $matches = $term->value === null
+                    ? $routine->returnType === ValueType::Void
+                    : ($value->type === $routine->returnType
+                        || ($routine->typingMode->isWeak() && Typing::coercible($value->type, $routine->returnType)));
+                $this->check($matches, $term, 'Return type differs from its declaration.');
                 if ($routine->kind === RoutineKind::Constructor) {
                     $this->check(array_diff_key($declaredProperties, $state->properties) === [], $term, 'A normal constructor exit leaves an uninitialized property.');
                 }
@@ -240,10 +245,12 @@ final class Validator
         } elseif ($operation instanceof StoreProperty) {
             $value = $this->infer($routine, $state, $operation->value);
             $property = $this->property($routine, $state, $operation->property, true, 0);
-            $this->check($value->type === $property->type && $value->shape === $property->callbackShape,
+            $matches = $value->type === $property->type
+                || ($routine->typingMode->isWeak() && Typing::coercible($value->type, $property->type));
+            $this->check($matches && $value->shape === $property->callbackShape,
                 $operation, 'A property store must preserve the declared type and callback shape.');
             if ($this->isThis($routine, $operation->property->receiver)) {
-                $state->properties[$property->name] = $value;
+                $state->properties[$property->name] = new Value($property->type, shape: $property->callbackShape);
             }
         } elseif ($operation instanceof Discard) {
             $value = $this->infer($routine, $state, $operation->value);
@@ -356,7 +363,10 @@ final class Validator
         $values = $this->arguments($routine, $state, $expr->arguments, $expr, $depth);
         $this->check(count($values) === count($target->parameters), $expr, 'Call arity does not match the target signature.');
         foreach ($values as $index => $value) {
-            $this->check($value->type === $target->parameters[$index]->type, $expr, 'Argument type does not match the target signature.');
+            $expected = $target->parameters[$index]->type;
+            $this->check($value->type === $expected
+                || ($routine->typingMode->isWeak() && Typing::coercible($value->type, $expected)),
+                $expr, 'Argument type does not match the target signature.');
         }
         $this->calls[$routine->symbol][$target->symbol] = $expr->location;
         return $result;
@@ -375,14 +385,18 @@ final class Validator
         $arg = $expr->arguments[1];
         $shape = $capability->callbackShape();
         if ($shape === null) {
-            $this->check($this->passive($routine, $state, $arg, $depth + 1)->type === ValueType::String,
-                $arg, 'Dispatch exactly one string value.');
+            $dispatch = $this->passive($routine, $state, $arg, $depth + 1);
+            $this->check($dispatch->type === ValueType::String
+                || ($routine->typingMode->isWeak() && Typing::coercible($dispatch->type, ValueType::String)),
+                $arg, 'Dispatch one string-convertible value.');
         } else {
             $callback = $this->infer($routine, $state, $arg, $depth + 1);
             $this->check(($callback->type === ValueType::Closure || $callback->type === ValueType::MethodCallback)
                 && $callback->shape === $shape, $arg, 'Wrong callback type or signature for the hook.');
             $priority = $expr->arguments[2];
-            $this->check($this->passive($routine, $state, $priority, $depth + 1)->type === ValueType::Int,
+            $priorityValue = $this->passive($routine, $state, $priority, $depth + 1);
+            $this->check($priorityValue->type === ValueType::Int
+                || ($routine->typingMode->isWeak() && Typing::coercible($priorityValue->type, ValueType::Int)),
                 $priority, 'The hook priority must be an integer.');
             if (isset($expr->arguments[3])) {
                 $count = $this->passive($routine, $state, $expr->arguments[3], $depth + 1);

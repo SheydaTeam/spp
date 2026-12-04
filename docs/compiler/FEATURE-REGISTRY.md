@@ -5,12 +5,12 @@ The registry maps stable feature IDs to their status, PHP-Parser forms, semantic
 | Status | Implemented behavior |
 | --- | --- |
 | Supported | `literal.keyword` admits the PHP built-ins `true`, `false`, and `null`. |
-| Limited | Files use one named namespace with ordinary class and function imports and may start with `declare(strict_types=0)` or `declare(strict_types=1)`. Protected arguments, returns, and assignments to typed properties require exact types regardless of the directive. Linked declarations can span namespaces and files. |
+| Limited | Files use one named namespace with ordinary class and function imports and may start with `declare(strict_types=0)` or `declare(strict_types=1)`. The source unit's typing mode is recorded in IR and the package: weak sources use PHP scalar coercion at calls, returns, and typed-property stores, while strict sources require exact types. Linked declarations can span namespaces and files. [Strict typing policy](../STRICT-TYPING-POLICY.md) |
 | Limited | Named functions and public instance methods have required positional parameters and supported return types. Protected dispatch requires a provable target and matching arity and types. |
 | Limited | Final classes have explicit constructors and private string or closure properties. Access must match the lexical owner and receiver. Constructors initialize all properties on every normal exit and allow local work and static capture, with separately checked literal throws. |
 | Limited | String and integer literals, initialized locals, standalone stores, strict identity, string concatenation, and provably non-overflowing integer arithmetic. |
 | Limited | Unkeyed closed lists of at most 256 elements and nesting depth 8. Offsets require proof of a present, exact integer index. Internal array parameters and results obey the closed-value contract. |
-| Limited | Boolean `if`/`else`, ordinary statement blocks, typed returns, and static closures with explicit by-value captures of initialized strings. |
+| Limited | Boolean `if`/`elseif`/`else`, ordinary statement blocks, typed returns, and static closures with explicit by-value captures of initialized strings. |
 | Limited | Explicit native imports in the configured WordPress policy. Callback arguments use literal method identity or an approved closure signature. The exception policy admits an approved literal `InvalidArgumentException` in a constructor. |
 | Deferred | Interfaces, traits, inheritance, static members, magic methods other than constructors, composite types, user constants, other scalar forms, loops, switch/match, arrow functions, exception regions, generators, enums, attributes, and anonymous classes. |
 | Unsupported | References, dynamic names or calls, arbitrary properties, reflection, source execution, and unmapped syntax. |

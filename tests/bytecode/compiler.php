@@ -42,10 +42,19 @@ try {
     $fixtureGenerator = new Generator($pocPolicy);
     $poc = $fixtureGenerator->generate($fixtureCompiler->compileFiles($root, ['packages/test-fixtures/wordpress/LabelFilter.php']));
     $native = $plainGenerator->generate($plainCompiler->compileFiles($root, ['tests/compatibility/semantic-source.php']));
+    $weakSource = new SourceFile('weak.php', "<?php\nnamespace Weak;\nfunction value(int \$input): int { return \$input; }\n");
+    $weak = $plainGenerator->generate($plainCompiler->compile([$weakSource]));
+    $weakModule = ModuleCodec::decode($weak->sections);
+    check($weakModule->functions[0]->isWeak()
+        && $weakModule->functions[0]->flags === \Spp\Format\FunctionDescriptor::WEAK,
+        'Weak typing mode must be recorded in the function descriptor flags.');
     $disassembler = new Disassembler();
     check($disassembler->render($poc, $pocPolicy->bytecodePolicy()) === file_get_contents(__DIR__ . '/golden/wordpress.txt'),
         'WordPress disassembly differs from the checked golden file.');
     $verified = (new Verifier())->verify($poc->sections, $pocPolicy->bytecodePolicy());
+    check(!$verified->module->functions[0]->isWeak()
+        && $verified->module->functions[0]->baseFlags() === \Spp\Format\FunctionDescriptor::CONSTRUCTOR,
+        'Strict constructors keep their kind without the weak flag.');
     check($verified->module->imports === [1, 2, 3, 4, 5, 6], 'Expected all six native capability IDs in sorted order.');
     check(count($verified->module->functions) === 5 && $verified->module->classes[0]->constructor === 0
         && $verified->module->classes[0]->properties[1]->callback === 1, 'Descriptor indexes and callback shape differ.');

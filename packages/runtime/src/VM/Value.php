@@ -9,6 +9,25 @@ use Spp\Runtime\RuntimeError;
 
 final class Value
 {
+    /** @return mixed The value after weak-mode coercion, or the unchanged strict value. */
+    public static function coerce(int $type, mixed $value, bool $weak, ExecutionBudget $budget): mixed
+    {
+        if ($weak && $type !== Type::LIST && $type !== Type::VOID) {
+            try {
+                $value = match ($type) {
+                    Type::BOOL => WeakValue::bool($value),
+                    Type::INT => WeakValue::int($value),
+                    Type::STRING => WeakValue::string($value),
+                    default => $value,
+                };
+            } catch (\TypeError) {
+                throw new RuntimeError(RuntimeError::TYPE);
+            }
+        }
+        self::type($type, $value, $budget);
+        return $value;
+    }
+
     public static function type(int $type, mixed $value, ExecutionBudget $budget): void
     {
         $valid = match ($type) {

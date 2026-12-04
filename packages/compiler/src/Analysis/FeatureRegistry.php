@@ -52,9 +52,9 @@ final class FeatureRegistry
         $this->define('literal.keyword', FeatureStatus::Supported, ['Expr_ConstFetch'], 'Use the unqualified or fully qualified true, false and null literals.', ['typed-ir']);
         $this->define('literal.scalar', FeatureStatus::Limited, ['Scalar_Int', 'Scalar_String', 'Expr_UnaryMinus'], 'Use byte strings and signed 64-bit integer literals with integer literal negation.', ['typed-ir'], 'PHP 8.0. Explicit 0o octal syntax requires PHP 8.1 and is excluded.');
         $this->define('local', FeatureStatus::Limited, ['Expr_Variable', 'Expr_Assign'], 'Use named initialized locals and standalone assignments. PHP superglobals are excluded.', ['flow']);
-        $this->define('operator', FeatureStatus::Limited, ['Expr_BinaryOp_Identical', 'Expr_BinaryOp_Concat', 'Expr_BinaryOp_Plus', 'Expr_BinaryOp_Minus', 'Expr_BinaryOp_Mul'], 'Use strict identity, string concatenation, or integer arithmetic with a proven signed result.', ['flow', 'integer-range-proof'], 'PHP 8.0 on a 64-bit host.');
+        $this->define('operator', FeatureStatus::Limited, ['Expr_BooleanNot', 'Expr_BinaryOp_Identical', 'Expr_BinaryOp_NotIdentical', 'Expr_BinaryOp_Concat', 'Expr_BinaryOp_Plus', 'Expr_BinaryOp_Minus', 'Expr_BinaryOp_Mul'], 'Use negation of a proven boolean, strict identity or inequality, string concatenation, or integer arithmetic with a proven signed result.', ['flow', 'integer-range-proof'], 'PHP 8.0 on a 64-bit host.');
         $this->define('list', FeatureStatus::Limited, ['Expr_Array', 'ArrayItem', 'Expr_ArrayDimFetch'], 'Use unkeyed closed lists and statically proven present integer offsets.', ['flow']);
-        $this->define('flow', FeatureStatus::Limited, ['Stmt_Block', 'Stmt_If', 'Stmt_Else', 'Stmt_Expression', 'Stmt_Return'], 'Use boolean if/else and typed returns. Each join keeps facts proven on every incoming path.', ['typed-ir']);
+        $this->define('flow', FeatureStatus::Limited, ['Stmt_Block', 'Stmt_If', 'Stmt_ElseIf', 'Stmt_Else', 'Stmt_Expression', 'Stmt_Return'], 'Use boolean if/elseif/else and typed returns. Each join keeps facts proven on every incoming path.', ['typed-ir']);
         $this->define('closure', FeatureStatus::Limited, ['Expr_Closure', 'ClosureUse'], 'Use static closures with explicit by-value string captures and approved WordPress callback shapes.', ['callback', 'flow']);
         $this->define('callback', FeatureStatus::Limited, [], 'Use an approved static closure or an exact-spelling [$this, method] argument at an approved hook.', ['native-import', 'closure']);
         $this->define('native-import', FeatureStatus::Limited, [], 'Use an explicitly resolved, policy-enabled WordPress capability with its approved hook and argument shape.', ['name-resolution', 'product-policy']);
@@ -68,7 +68,7 @@ final class FeatureRegistry
         $this->define('other-literal', FeatureStatus::Deferred, ['Scalar_Float', 'Scalar_InterpolatedString'], 'Float values and interpolated strings have no Phase 1 IR form.');
         $this->define('constant', FeatureStatus::Deferred, ['Stmt_Const', 'Stmt_ClassConst', 'Expr_ClassConstFetch'], 'User and class constants have no Phase 1 IR form.');
         $this->define('loop', FeatureStatus::Deferred, ['Stmt_For', 'Stmt_Foreach', 'Stmt_While', 'Stmt_Do', 'Stmt_Break', 'Stmt_Continue', 'Stmt_Goto', 'Stmt_Label'], 'Use forward conditional flow in the protected code.');
-        $this->define('selection', FeatureStatus::Deferred, ['Stmt_Switch', 'Stmt_Case', 'Expr_Match', 'MatchArm', 'Stmt_ElseIf'], 'Use if/else on a proven boolean.');
+        $this->define('selection', FeatureStatus::Deferred, ['Stmt_Switch', 'Stmt_Case', 'Expr_Match', 'MatchArm'], 'Use if/elseif/else on a proven boolean.');
         $this->define('arrow', FeatureStatus::Deferred, ['Expr_ArrowFunction'], 'Use an approved static closure with explicit captures.');
         $this->define('exception-region', FeatureStatus::Deferred, ['Stmt_TryCatch', 'Stmt_Catch', 'Stmt_Finally'], 'Exception regions have no Phase 1 IR form.');
         $this->define('generator', FeatureStatus::Deferred, ['Expr_Yield', 'Expr_YieldFrom'], 'Generator state is outside the initial profile.');

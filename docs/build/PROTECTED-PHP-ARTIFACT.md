@@ -26,7 +26,7 @@ A single unit has one pair and one runtime. Multiple inputs produce one pair eac
 
 Paths are normalized portable ASCII paths of at most 255 bytes with up to 63 directory separators. Both `spp/` and `spp-runtime/` are reserved. File or directory overlap, case-only collisions, and unsupported path components fail the whole set. Basenames can repeat in distinct directories. Logical names carry no server workspace information.
 
-The generated file opens PHP, emits optional recognized WordPress plugin headers, declares strict types, and returns a loaded module handle. It retains approved header values found in PHP comments within the first 8 KiB of the unit. Recognized headers must fit in the generated discovery window. Other comments are omitted. Protected namespaces and declarations live in the SPB and do not become native PHP symbols. For WordPress, keep native lifecycle wiring in the product integration and call explicit VM exports there. A WordPress plugin header makes the generated file discoverable under WordPress's normal filename rules.
+The generated file opens PHP, emits optional recognized WordPress plugin headers, declares strict types for its own host calls, and returns a loaded module handle. That declaration does not change a protected unit's recorded typing mode; each unit keeps its own weak or strict call and return semantics. It retains approved header values found in PHP comments within the first 8 KiB of the unit. When the unit has the conventional `if (!defined('ABSPATH')) exit;` access guard, the generated file keeps that guard natively and the manifest records `wordPressGuard`. Recognized headers must fit in the generated discovery window. Other comments are omitted. Protected namespaces and declarations live in the SPB and do not become native PHP symbols. For WordPress, keep native lifecycle wiring in the product integration and call explicit VM exports there. A WordPress plugin header makes the generated file discoverable under WordPress's normal filename rules.
 
 ## Independent compilation
 
@@ -100,6 +100,7 @@ This excerpt comes from that fixture. The complete manifest includes the runtime
       "source": "plugin.php",
       "artifactId": "unit-712628877feeaa3d9dc1e80a4a232885af3e8651cfd1a1086d633b9a341",
       "packageUuid": "f7cf9f99-e183-48ac-82bc-8bdbb55ee990",
+      "wordPressGuard": false,
       "bootstrap": {
         "path": "plugin.php",
         "size": 769,

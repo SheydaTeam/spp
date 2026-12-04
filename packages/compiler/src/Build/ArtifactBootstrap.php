@@ -31,13 +31,13 @@ final class ArtifactBootstrap
         return array_key_exists('Plugin Name', $headers) ? self::checked($headers) : [];
     }
 
-    public static function php(string $path, string $id, array $headers): string
+    public static function php(string $path, string $id, array $headers, bool $guard = false): string
     {
         $depth = substr_count($path, '/');
         $root = $depth === 0 ? '__DIR__' : 'dirname(__DIR__, ' . $depth . ')';
         return "<?php\n" . self::comment($headers) . strtr(<<<'BOOTSTRAP'
 declare(strict_types=1);
-
+@GUARD@
 return (static function (): object {
     $root = @ROOT@;
     $entry = $root . DIRECTORY_SEPARATOR . 'spp-runtime' . DIRECTORY_SEPARATOR . 'bootstrap.php';
@@ -50,7 +50,17 @@ return (static function (): object {
     }
     return $load(@ID@, __FILE__);
 })();
-BOOTSTRAP, ['@ROOT@' => $root, '@ID@' => var_export($id, true)]) . "\n";
+BOOTSTRAP, [
+            '@ROOT@' => $root,
+            '@ID@' => var_export($id, true),
+            '@GUARD@' => self::guard($guard),
+        ]) . "\n";
+    }
+
+    /** Keep the conventional WordPress access guard as native glue when the source had it. */
+    private static function guard(bool $guard): string
+    {
+        return $guard ? "if (!defined('ABSPATH')) { exit; }\n" : '';
     }
 
     public static function checked(array $headers): array

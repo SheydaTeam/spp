@@ -22,6 +22,7 @@ require __DIR__ . '/hooks.php';
 require $root . '/packages/test-fixtures/wordpress/LabelFilter.php';
 
 const CORE = 'Spp\Fixture\PhaseFour\\';
+const WEAK = 'Spp\Fixture\Weak\\';
 const POC = 'Sheyda\Spp\Fixture\LabelFilter';
 const FILTER = 'gettext_spp-poc';
 const ACTION = 'spp_poc_refresh_labels';
@@ -65,10 +66,14 @@ function config(string $path, bool $poc = false, ?string $digest = null): Module
         ], ['The label prefix must be non-empty.']), $digest, true);
     }
     return match ($path) {
+        'weak-native.spb' => new ModuleConfig($path, $keys, ['Spp\Fixture\WeakNative\dispatch'], [],
+            new ImportPolicy(['do_action' => ['spp_poc_labels_refreshed']], [])),
         'golden.spb' => new ModuleConfig($path, $keys, ['Fixture\run']),
         'dup.spb' => new ModuleConfig($path, $keys, ['Fixture\duplicate']),
-        'core.spb' => new ModuleConfig($path, $keys, [CORE . 'semantics', CORE . 'concat', CORE . 'first', CORE . 'createLabel'],
-            [CORE . 'LocalLabel' => ['printLabel', 'replace']], null, $digest, true),
+        'core.spb' => new ModuleConfig($path, $keys, [CORE . 'semantics', CORE . 'concat', CORE . 'first', CORE . 'createLabel',
+            WEAK . 'coerceArg', WEAK . 'coerceReturn', WEAK . 'coerceBool', WEAK . 'coerceBoolReturn',
+            WEAK . 'coerceText', WEAK . 'coerceTextReturn', WEAK . 'crossFile', WEAK . 'badInt'],
+            [CORE . 'LocalLabel' => ['printLabel', 'replace'], WEAK . 'WeakLabel' => ['value']], null, $digest, true),
         default => new ModuleConfig($path, $keys, ['Fixture\duplicate']),
     };
 }
@@ -117,6 +122,11 @@ try {
     }
     $runtime = coreRuntime($dir);
     check($runtime->load('core') === $runtime->load('core'), 'Repeated loads must be idempotent.');
+    $weakHooks = new FixtureHooks();
+    $weakNative = new Runtime($dir, ['weak-native' => config('weak-native.spb')], $weakHooks);
+    $weakNative->invoke('weak-native', 'Spp\Fixture\WeakNative\dispatch');
+    check($weakHooks->observed === ['7'], 'Weak native arguments must be coerced at the caller boundary.');
+    $weakNative->close();
     foreach ([true, false] as $flag) {
         check($runtime->invoke('core', CORE . 'semantics', [$flag]) === \Spp\Fixture\PhaseFour\semantics($flag),
             'Closed lists, strict identity, arithmetic, branches, or null return diverged.');
@@ -136,6 +146,17 @@ try {
     check($a !== $b && $runtime->invokeMethod($a, 'replace', ['Changed:']) === null
         && $runtime->invokeMethod($a, 'printLabel', ['x']) === $nativeLabel->printLabel('x')
         && $runtime->invokeMethod($b, 'printLabel', ['x']) === 'B:x', 'Private state or instance identity differs.');
+    check($runtime->invoke('core', WEAK . 'coerceArg') === 12
+        && $runtime->invoke('core', WEAK . 'coerceReturn') === 34
+        && $runtime->invoke('core', WEAK . 'coerceBool') === true
+        && $runtime->invoke('core', WEAK . 'coerceBoolReturn') === true
+        && $runtime->invoke('core', WEAK . 'coerceText') === '7'
+        && $runtime->invoke('core', WEAK . 'coerceTextReturn') === '7'
+        && $runtime->invoke('core', WEAK . 'crossFile') === '71',
+        'Weak scalar calls and returns must match native PHP coercion.');
+    $weakLabel = $runtime->construct('core', WEAK . 'WeakLabel');
+    check($runtime->invokeMethod($weakLabel, 'value') === '7', 'Weak typed-property stores must coerce.');
+    failure(RuntimeError::TYPE, static fn () => $runtime->invoke('core', WEAK . 'badInt'));
     failure(RuntimeError::ENTRY, static fn () => $runtime->invoke('core', CORE . 'second', ['x']));
     failure(RuntimeError::ENTRY, static fn () => $runtime->invokeMethod($a, '__construct', ['bad']));
     failure(RuntimeError::ENTRY, static fn () => coreRuntime($dir)->invokeMethod($a, 'printLabel', ['x']));

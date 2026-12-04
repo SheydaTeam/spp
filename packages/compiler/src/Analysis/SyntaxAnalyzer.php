@@ -10,6 +10,7 @@ use PhpParser\Node\Stmt;
 use Spp\Compiler\Diagnostic;
 use Spp\Compiler\DiagnosticCode;
 use Spp\Compiler\Source\ParsedSource;
+use Spp\Compiler\Source\AbspathGuard;
 
 final class SyntaxAnalyzer
 {
@@ -49,7 +50,7 @@ final class SyntaxAnalyzer
                 if ($node->name === null || $namespaces > 1) {
                     $errors[] = $this->issue($file, $node, 'namespace', 'Compile one named namespace per file.', DiagnosticCode::Declaration, 'Split additional namespace blocks into separate source files.');
                 }
-            } elseif ($index !== 0 || !$node instanceof Stmt\Declare_) {
+            } elseif (($index !== 0 || !$node instanceof Stmt\Declare_) && !AbspathGuard::matches($node)) {
                 $errors[] = $this->issue($file, $node, 'source', 'Only a named namespace and an optional leading strict-types declaration are allowed at file scope.');
             }
             $this->visit($file, $node, null, 1, $count, $errors);
@@ -67,6 +68,10 @@ final class SyntaxAnalyzer
     private function visit(ParsedSource $file, Node $node, ?Node $parent, int $depth, int &$count, array &$errors): void
     {
         if (count($errors) >= self::MAX_DIAGNOSTICS || $count > self::MAX_NODES) {
+            return;
+        }
+        if (($parent === null || $parent instanceof Stmt\Namespace_) && AbspathGuard::matches($node)) {
+            // Native access wiring: the generated bootstrap keeps this check.
             return;
         }
         if (++$count > self::MAX_NODES || $depth > self::MAX_DEPTH) {

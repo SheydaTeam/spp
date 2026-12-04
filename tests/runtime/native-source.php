@@ -11,7 +11,10 @@ function semantics(bool $flag): bool
     } else {
         $label = 'no';
     }
-    return $result === [$label, ["\x00\xff", true], true, 22, "prefix:\x00\xff", true, null, false, -9223372036854775807 - 1];
+    return $result === [
+        $label, ["\x00\xff", true], true, 22, "prefix:\x00\xff", true, null, false, -9223372036854775807 - 1,
+        !$flag, true, false,
+    ];
 }
 
 function concat(string $left, string $right): string

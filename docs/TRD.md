@@ -241,7 +241,7 @@ after a package has been legitimately delivered.
 
 ## 8. PHP subset and semantics
 
-The supported subset is defined in `BYTECODE-SPEC.md`. Each feature must
+The supported subset is defined in the approved source contract (`architecture/ADR/ADR-003-php-subset.md`, `architecture/PHP-SUBSET.md`) and reflected in `BYTECODE-SPEC.md`. Each feature must
 have: - parser support status; - exact semantic contract; - lowering
 rules; - runtime behavior; - PHP 8.0--8.5 compatibility tests; -
 documented exclusions.

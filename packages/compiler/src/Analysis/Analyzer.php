@@ -23,6 +23,7 @@ use Spp\Compiler\NativePolicy;
 use Spp\Compiler\Scope;
 use Spp\Compiler\Source\ParsedSource;
 use Spp\Compiler\SymbolName;
+use Spp\Compiler\Typing;
 use Spp\Compiler\Value;
 
 final class Analyzer
@@ -277,13 +278,31 @@ final class Analyzer
                 $condition = $this->expression($routine, $scope, $statement->cond);
                 $this->require($routine->file, $statement->cond, $condition->value->type === ValueType::Bool,
                     'flow', 'An if condition must have a proven boolean type.');
-                $yes = $this->statements($routine, $statement->stmts, clone $scope);
-                $no = $this->statements($routine, $statement->else?->stmts ?? [], clone $scope);
-                $scope = $yes !== null && $no !== null ? $yes->join($no) : ($yes ?? $no);
+                $branches = [$this->statements($routine, $statement->stmts, clone $scope)];
+                foreach ($statement->elseifs as $elseif) {
+                    $condition = $this->expression($routine, clone $scope, $elseif->cond);
+                    $this->require($routine->file, $elseif->cond, $condition->value->type === ValueType::Bool,
+                        'flow', 'An elseif condition must have a proven boolean type.');
+                    $branches[] = $this->statements($routine, $elseif->stmts, clone $scope);
+                }
+                $branches[] = $this->statements($routine, $statement->else?->stmts ?? [], clone $scope);
+                $scope = null;
+                foreach ($branches as $branch) {
+                    if ($branch !== null) {
+                        $scope = $scope === null ? $branch : $scope->join($branch);
+                    }
+                }
             } elseif ($statement instanceof Stmt\Return_) {
                 $value = $statement->expr === null ? null : $this->expression($routine, $scope, $statement->expr);
-                $matches = $routine->result === ValueType::Void ? $value === null : $value?->value->type === $routine->result;
-                $this->require($routine->file, $statement, $matches, 'flow', 'Return a value that matches the declared type.');
+                $actual = $value?->value->type;
+                $matches = $routine->result === ValueType::Void
+                    ? $value === null
+                    : ($actual === $routine->result || ($routine->file->typingMode->isWeak()
+                        && $actual !== null && Typing::coercible($actual, $routine->result)));
+                $this->require($routine->file, $statement, $matches, 'flow',
+                    $routine->file->typingMode->isWeak()
+                        ? 'Return a value convertible to the declared type.'
+                        : 'Return a value that matches the declared type.');
                 $this->initialized($routine, $statement, $scope);
                 $scope = null;
             } elseif ($statement instanceof Stmt\Expression) {
@@ -354,6 +373,7 @@ final class Analyzer
             $expr instanceof Scalar\String_ => $this->string($routine, $expr),
             $expr instanceof Expr\ConstFetch => $this->keyword($routine, $expr),
             $expr instanceof Expr\UnaryMinus => new ExpressionInfo(Value::integer(-$expr->expr->value)),
+            $expr instanceof Expr\BooleanNot => $this->booleanNot($routine, $scope, $expr),
             $expr instanceof Expr\Variable => $this->local($routine, $scope, $expr),
             $expr instanceof Expr\BinaryOp => $this->binary($routine, $scope, $expr),
             $expr instanceof Expr\Array_ => $this->listValue($routine, $scope, $expr),
@@ -396,7 +416,7 @@ final class Analyzer
     {
         $left = $this->passive($routine, $scope, $expr->left, 'operator');
         $right = $this->passive($routine, $scope, $expr->right, 'operator');
-        $operator = Operator::from($expr->getOperatorSigil());
+        $operator = $expr instanceof Expr\BinaryOp\NotIdentical ? Operator::Identical : Operator::from($expr->getOperatorSigil());
         $value = $left->binary($operator, $right);
         $this->require($routine->file, $expr, $value !== null, 'operator', match ($operator) {
             Operator::Identical => 'Strict identity compares only closed PHP values.',
@@ -404,6 +424,14 @@ final class Analyzer
             default => 'Use integer operands with bounds that prove the result cannot overflow.',
         });
         return new ExpressionInfo($value);
+    }
+
+    private function booleanNot(RoutineInfo $routine, Scope $scope, Expr\BooleanNot $expr): ExpressionInfo
+    {
+        $operand = $this->expression($routine, $scope, $expr->expr);
+        $this->require($routine->file, $expr->expr, $operand->value->type === ValueType::Bool,
+            'operator', 'Negate a proven boolean.');
+        return new ExpressionInfo(new Value(ValueType::Bool), effectful: $operand->effectful);
     }
 
     private function listValue(RoutineInfo $routine, Scope $scope, Expr\Array_ $expr): ExpressionInfo
@@ -448,15 +476,19 @@ final class Analyzer
         $this->require($routine->file, $expr, !$constructor || $onThis,
             'constructor', 'A constructor can only access its own instance properties.');
         if ($store !== null) {
-            $this->require($routine->file, $expr, $store->type === $property->type,
-                'property', 'Assign the declared property type.');
+            $matches = $store->type === $property->type
+                || ($routine->file->typingMode->isWeak() && Typing::coercible($store->type, $property->type));
+            $this->require($routine->file, $expr, $matches, 'property',
+                $routine->file->typingMode->isWeak()
+                    ? 'Assign a value convertible to the declared property type.'
+                    : 'Assign the declared property type.');
             if ($property->type === ValueType::Closure) {
                 $property->shape ??= $store->shape;
                 $this->require($routine->file, $expr, $store->shape !== null && $store->shape === $property->shape,
                     'closure', 'A closure property must keep the same callback signature on every write.');
             }
             if ($onThis) {
-                $scope->properties[$name] = $store;
+                $scope->properties[$name] = new Value($property->type, shape: $property->shape);
             }
         } elseif ($onThis) {
             $this->require($routine->file, $expr, isset($scope->properties[$name]),
@@ -524,8 +556,13 @@ final class Analyzer
             'function', 'Pass exactly the declared number of positional arguments.');
         foreach ($expr->args as $index => $arg) {
             $value = $this->passive($routine, $scope, $arg->value, 'function');
-            $this->require($routine->file, $arg, $value->type === $target->parameters[$index]->type,
-                'type', 'Pass the declared argument type without coercion.');
+            $expected = $target->parameters[$index]->type;
+            $matches = $value->type === $expected
+                || ($routine->file->typingMode->isWeak() && Typing::coercible($value->type, $expected));
+            $this->require($routine->file, $arg, $matches, 'type',
+                $routine->file->typingMode->isWeak()
+                    ? 'Pass a value convertible to the declared argument type.'
+                    : 'Pass the declared argument type without coercion.');
         }
         $routine->calls[] = new CallEdge($target, $expr, $expr instanceof Expr\New_);
         return new ExpressionInfo(new Value($target->result === ValueType::Void ? ValueType::Null : $target->result), true, $target->symbol);
@@ -542,15 +579,19 @@ final class Analyzer
         $argument = $expr->args[1]->value;
         $shape = $capability->callbackShape();
         if ($shape === null) {
-            $this->require($routine->file, $argument, $this->passive($routine, $scope, $argument, 'native-import')->type === ValueType::String,
-                'native-import', 'Dispatch exactly one proven string value.');
+            $value = $this->passive($routine, $scope, $argument, 'native-import');
+            $this->require($routine->file, $argument, $value->type === ValueType::String
+                || ($routine->file->typingMode->isWeak() && Typing::coercible($value->type, ValueType::String)),
+                'native-import', 'Dispatch one value convertible to a string.');
         } else {
             $callback = $this->callback($routine, $scope, $argument);
             $this->require($routine->file, $argument, $callback->shape === $shape,
                 'callback', 'Select a callback with the signature required by the hook.');
             $priority = $expr->args[2]->value;
-            $this->require($routine->file, $priority, $this->passive($routine, $scope, $priority, 'native-import')->type === ValueType::Int,
-                'native-import', 'Provide an integer hook priority.');
+            $priorityValue = $this->passive($routine, $scope, $priority, 'native-import');
+            $this->require($routine->file, $priority, $priorityValue->type === ValueType::Int
+                || ($routine->file->typingMode->isWeak() && Typing::coercible($priorityValue->type, ValueType::Int)),
+                'native-import', 'Provide a hook priority convertible to an integer.');
             if (isset($expr->args[3])) {
                 $accepted = $expr->args[3]->value;
                 $value = $this->passive($routine, $scope, $accepted, 'callback');
