@@ -22,6 +22,8 @@ use Spp\Format\Spb\VerifiedPackage;
 use Spp\Format\Spb\Version;
 use Spp\Runtime\Crypto\PurePhpEd25519;
 use Spp\Runtime\Runtime;
+use Spp\Runtime\ModuleConfig;
+use Spp\Runtime\VM\LoadedModule;
 use Throwable;
 
 final class BuildService
@@ -89,6 +91,19 @@ final class BuildService
     /** Verify standalone bytes against trusted policy and the exact expected build identity. */
     public function verify(string $bytes, BuildConfig $expected, Keyring $keys): array
     {
+        return $this->metadata($this->verifyPackage($bytes, $expected, $keys), $expected, strlen($bytes));
+    }
+
+    /** @internal Use the same verified descriptors and export rules as the runtime. */
+    public function verifyArtifact(string $bytes, BuildConfig $expected, Keyring $keys, ModuleConfig $exports): VerifiedPackage
+    {
+        $verified = $this->verifyPackage($bytes, $expected, $keys);
+        new LoadedModule($verified, $exports);
+        return $verified;
+    }
+
+    private function verifyPackage(string $bytes, BuildConfig $expected, Keyring $keys): VerifiedPackage
+    {
         $verified = (new PackageReader(new PurePhpEd25519()))->read($bytes, $this->context($expected, $keys));
         $actual = $verified->manifest();
         $manifest = $expected->manifest;
@@ -97,7 +112,7 @@ final class BuildService
             || $this->ranges($actual) !== $this->ranges($manifest)) {
             throw new PackageError(PackageError::COMPATIBILITY, 'The package differs from the expected build identity.');
         }
-        return $this->metadata($verified, $expected, strlen($bytes));
+        return $verified;
     }
 
     private function context(BuildConfig $config, Keyring $keys): ReadContext

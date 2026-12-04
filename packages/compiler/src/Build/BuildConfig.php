@@ -74,6 +74,16 @@ final readonly class BuildConfig
         return 'spp/' . $this->moduleId . '.spb';
     }
 
+    /** @internal Derive an independent module from validated product settings. */
+    public function forModule(string $id, string $uuid): self
+    {
+        Identifier::check($id);
+        $base = $this->manifest;
+        return new self($id, $this->keyId, new Manifest(
+            $base->productId(), $uuid, $base->runtime(), $base->php(), $base->compiler(), $base->buildId(),
+        ), $this->nativePolicy);
+    }
+
     private static function fields(array $data, array $allowed): void
     {
         if (array_diff(array_keys($data), $allowed) !== []) {

@@ -35,7 +35,7 @@ function copyFixture(string $source, string $destination): void
     }
 }
 
-$allow = file(__DIR__ . '/runtime-files.txt', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+$allow = file($root . '/packages/runtime/distribution-files.txt', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
 if (!is_array($allow) || $allow === [] || count(array_unique($allow)) !== count($allow)) {
     throw new RuntimeException('Expected an explicit runtime allowlist.');
 }

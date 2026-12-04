@@ -13,7 +13,7 @@ autoload="$fixture/isolation/runtime/packages/runtime/autoload.php"
 (cd "$fixture" && sha256sum --quiet -c SHA256SUMS)
 while IFS= read -r file; do
     if [[ "$file" == *.php ]]; then "$spp_php" -n -l "$fixture/isolation/runtime/$file" >/dev/null; fi
-done < tests/release/runtime-files.txt
+done < packages/runtime/distribution-files.txt
 "$spp_php" -n -l "$fixture/isolation/releases/reference/spp-labels.php" >/dev/null
 disabled=$("$spp_php" -n -r 'echo implode(",", array_merge(get_extension_funcs("sodium") ?: [], get_extension_funcs("openssl") ?: []));')
 plain=("$spp_php" -n -d "disable_functions=$disabled" -d ffi.enable=0 -d memory_limit=128M)

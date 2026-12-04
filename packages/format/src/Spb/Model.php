@@ -243,6 +243,9 @@ final class Keyring
 
     public function productId(): string { return $this->productId; }
 
+    /** @return array<string, string> */
+    public function publicKeys(): array { return $this->keys; }
+
     public function publicKey(string $keyId): string
     {
         return $this->keys[$keyId] ?? throw new PackageError(PackageError::SIGNATURE, 'Unknown signing key.');

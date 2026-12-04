@@ -1,0 +1,63 @@
+name: Phase 6 protected PHP artifacts
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4', '8.5']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: sodium
+          tools: composer:v2
+          coverage: none
+      - run: composer --working-dir=Libs install --no-interaction --prefer-dist --no-progress
+      - run: php tests/artifacts/build.php "$RUNNER_TEMP/spp-artifacts"
+      - run: |
+          cd "$RUNNER_TEMP/spp-artifacts"
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+        if: ${{ matrix.php == '8.5' }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ matrix.php == '8.5' }}
+        with:
+          name: spp-protected-php-fixtures
+          path: ${{ runner.temp }}/spp-artifacts/
+          if-no-files-found: error
+
+  runtime:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.0', '8.1', '8.2', '8.3', '8.4', '8.5']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - uses: actions/download-artifact@v4
+        with:
+          name: spp-protected-php-fixtures
+          path: ${{ runner.temp }}/spp-artifacts
+      - run: |
+          set -euo pipefail
+          fixture="$RUNNER_TEMP/spp-artifacts"
+          (cd "$fixture" && sha256sum --quiet -c SHA256SUMS)
+          while IFS= read -r -d '' file; do
+            php -n -l "$file"
+          done < <(find "$fixture" -type f -iname '*.php' -print0)
+          disabled=$(php -n -r 'echo implode(",", array_merge(get_extension_funcs("sodium") ?: [], get_extension_funcs("openssl") ?: []));')
+          SPP_TEST_NO_NATIVE=1 php -n -d "disable_functions=$disabled" -d ffi.enable=0 tests/artifacts/runtime.php "$fixture"

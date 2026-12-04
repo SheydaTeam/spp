@@ -9,6 +9,7 @@ packages/format/src/Spb/PackageReader.php
 packages/format/src/ValueProof.php
 packages/format/src/Verifier.php
 packages/runtime/autoload.php
+packages/runtime/src/ArtifactLoader.php
 packages/runtime/src/Bridge/WordPressDispatcher.php
 packages/runtime/src/Crypto/PurePhpEd25519.php
 packages/runtime/src/ExecutionLimits.php

@@ -13,3 +13,4 @@ require_once __DIR__ . '/src/VM/Value.php';
 require_once __DIR__ . '/src/VM/Machine.php';
 require_once __DIR__ . '/src/Runtime.php';
 require_once __DIR__ . '/src/Bridge/WordPressDispatcher.php';
+require_once __DIR__ . '/src/ArtifactLoader.php';

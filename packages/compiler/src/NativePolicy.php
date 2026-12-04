@@ -38,4 +38,10 @@ final readonly class NativePolicy
     {
         return new ImportPolicy($this->hooks, $this->exceptionMessages);
     }
+
+    /** @internal @return array{array<string, list<string>>, list<string>} */
+    public function configuration(): array
+    {
+        return [$this->hooks, $this->exceptionMessages];
+    }
 }

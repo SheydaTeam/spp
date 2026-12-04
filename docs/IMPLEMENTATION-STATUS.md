@@ -18,6 +18,10 @@
 
 **Phase 7 · Production release BLOCKED.** Hardening, bounded robustness checks, release artifact inspection, and reference performance measurements are implemented. The Phase 7 standalone and installed suites passed locally on PHP 8.3.6 and 8.5.13, including a web-SAPI check via PHP 8.3 CGI. The remaining matrix, production product qualification, and agreed performance thresholds are open. [Security review](security/SECURITY-REVIEW.md) · [Release checklist](release/RELEASE-CHECKLIST.md)
 
+**Phase 6 protected artifact revision · Implemented.** Independent builds return a PHP/SPB pair per input and one product runtime bundle. Build and deployment tests passed locally on PHP 8.3.6 and 8.5.13. The revised matrix remains unverified on PHP 8.0, 8.1, 8.2 and 8.4. [Artifact contract](build/PROTECTED-PHP-ARTIFACT.md) · [Runtime loader](runtime/PROTECTED-ARTIFACT-LOADER.md)
+
+**Phase 8 · Pending.** The web adapter consumes the protected artifact contract after the revised compatibility checks. Upload, ZIP assembly, web UI and download presentation belong to Phase 8.
+
 ## Completed Phase 0 tasks
 
 - Inspected the working tree, source, dependencies, test infrastructure, conventions, CI configuration, and documentation. Audited all four baseline specifications together. [Architecture audit](architecture/ARCHITECTURE-AUDIT.md)
@@ -95,8 +99,12 @@ The project specifications and explicit user requirements set the baseline. They
 | Phase 7 robustness and runtime | PHP 8.3.6 and 8.5.13 passed the compiler, binary robustness, verified package, full VM and isolated release checks. Each runtime passed 1,424 malformed package cases with native verification functions disabled. The deployed runtime failed closed without the bundled provider. [Robustness results](security/FUZZING-RESULTS.md) |
 | Phase 7 installed reference | WordPress 7.1.4 with WooCommerce 11.2.1 and Elementor 4.3.5 passed the disposable-site suites on PHP 8.3.6 and 8.5.13 using the audited reference deployment. PHP 8.3 CGI also passed the protected filter and closure request. [Release checklist](release/RELEASE-CHECKLIST.md) |
 | Phase 7 performance | Median cold protected hook request took 18.10 ms on PHP 8.3.6 and 19.00 ms on PHP 8.5.13. Median warm hook request took 41.06 and 39.29 µs. Ed25519 verification dominated the cold path. [Measurements and raw data](performance/BENCHMARKS.md) |
+| Phase 6 protected artifact revision | The new build and isolated runtime suites passed on PHP 8.3.6 and 8.5.13, with native verification functions and Composer unavailable on the customer-side test path. Real WordPress 7.1.4 recognized generated headers and exercised the generated artifact’s bridge. PHP 8.2 and 8.4 build jobs and PHP 8.0, 8.1, 8.2 and 8.4 runtime jobs are configured and unverified. [Workflow](../.github/workflows/protected-artifacts.yml) |
+| Phase 8 preflight | The existing Phase 6 build and runtime release tests passed on PHP 8.3.6 and 8.5.13. The single-unit and linked multi-unit builds each emitted one SPB. The reference emitted a signed SPB alongside its selected native bootstrap and stylesheet. Compiler, bytecode, and package builder tests also passed on PHP 8.5.13. [Build and runtime tests](build/CLI-AND-CI.md) |
 | Hosted CI for Phases 1–4 | GitHub returned 404 for workflow lookups on the Phase 1 and Phase 2 commits. The Phase 3 and Phase 4 workflows are configured. Their hosted results remain unverified. [Phase 3 workflow](../.github/workflows/package.yml) · [Phase 4 workflow](../.github/workflows/runtime.yml) |
 
 ## Next recommended action
 
 Run the Phase 7 hosted matrix and complete the installed checks using pinned dependency trees. Select versioned production products for qualification, agree workload thresholds, and approve the final deployment and key-management evidence before release. [Qualification workflow](../.github/workflows/release.yml) · [Release checklist](release/RELEASE-CHECKLIST.md)
+
+Run the revised protected-artifact workflow and record the remaining PHP matrix results. [Qualification workflow](../.github/workflows/protected-artifacts.yml)
