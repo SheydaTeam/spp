@@ -20,7 +20,9 @@
 
 **Phase 6 protected artifact revision · READY.** The complete local compiler, Build API and runtime matrix passed on the exact versions recorded below. All four build versions produced byte-identical protected deployment fixtures. Hosted Actions results remain unavailable. [PHP compatibility evidence](build/PHP-COMPATIBILITY.md) · [Artifact contract](build/PROTECTED-PHP-ARTIFACT.md) · [Runtime loader](runtime/PROTECTED-ARTIFACT-LOADER.md)
 
-**Phase 8 · Pending approval.** The protected artifact contract and Phase 6 compatibility checks are complete. Upload, ZIP assembly, web UI and download presentation belong to Phase 8.
+**Pre-Phase 8 real WordPress PoC · BLOCKED.** Persian Calendar 1.5.2 passed native WordPress lifecycle, admin, frontend and asset checks on PHP 8.0–8.5. The unchanged plugin could not be built under the approved independent compilation profile. All 13 source units were rejected and no protected deployment was produced. [PoC report](poc/WORDPRESS-E2E-POC.md) · [Readiness decision](poc/PHASE-8-READINESS.md)
+
+**Phase 8 · Pending.** The real-plugin PoC gate remains blocked. Upload, ZIP assembly, web UI and download presentation belong to Phase 8.
 
 ## Completed Phase 0 tasks
 
@@ -101,10 +103,11 @@ The project specifications and explicit user requirements set the baseline. They
 | Phase 7 performance | Median cold protected hook request took 18.10 ms on PHP 8.3.6 and 19.00 ms on PHP 8.5.13. Median warm hook request took 41.06 and 39.29 µs. Ed25519 verification dominated the cold path. [Measurements and raw data](performance/BENCHMARKS.md) |
 | Phase 6 protected artifact revision | Build API and determinism passed on PHP 8.2.36, 8.3.6, 8.4.28 and 8.5.13. Generated PHP lint, SPB validation and execution, controlled native bridge and the full runtime regression suite passed on those same versions plus PHP 8.0.30 and 8.1.34. Native verification functions and Composer were unavailable in the isolated consumer. Earlier WordPress 7.1.4 core tests on PHP 8.3.6 and 8.5.13 recognized generated headers and exercised the generated artifact’s bridge. This compatibility run left the installed WordPress PoC pending. The workflow gaps were fixed and no runtime compatibility defect was found. [Workflow](../.github/workflows/protected-artifacts.yml) · [Logs](build/PHP-COMPATIBILITY-RESULTS.txt) |
 | Phase 8 preflight | The existing Phase 6 build and runtime release tests passed on PHP 8.3.6 and 8.5.13. The single-unit and linked multi-unit builds each emitted one SPB. The reference emitted a signed SPB alongside its selected native bootstrap and stylesheet. Compiler, bytecode, and package builder tests also passed on PHP 8.5.13. [Build and runtime tests](build/CLI-AND-CI.md) |
+| Pre-Phase 8 real WordPress PoC | Persian Calendar 1.5.2 passed 72 observed native CGI requests across six PHP versions. The official Build API rejected the unchanged entry with `SPP_C_DECLARATION` at `persian-calendar.php:13:1`. No protected installation, integrity test or performance comparison was possible for the selected plugin. Phase 6 signed control artifacts passed separately on all six versions. [Test results](poc/TEST-RESULTS.md) · [Build attempt](poc/PERSIAN-CALENDAR-BUILD-ATTEMPT.json) |
 | Hosted CI for Phases 1–4 | GitHub returned 404 for workflow lookups on the Phase 1 and Phase 2 commits. The Phase 3 and Phase 4 workflows are configured. Their hosted results remain unverified. [Phase 3 workflow](../.github/workflows/package.yml) · [Phase 4 workflow](../.github/workflows/runtime.yml) |
 
 ## Next recommended action
 
 Run the Phase 7 hosted matrix and complete the installed checks using pinned dependency trees. Select versioned production products for qualification, agree workload thresholds, and approve the final deployment and key-management evidence before release. [Qualification workflow](../.github/workflows/release.yml) · [Release checklist](release/RELEASE-CHECKLIST.md)
 
-Phase 6 compatibility verification is complete. The WordPress end-to-end PoC and Phase 8 await separate approval. [Compatibility report](build/PHP-COMPATIBILITY.md)
+For real-product qualification, approve a compatible native integration boundary with an explicitly exported independent module, or approve a separate architecture decision for unchanged cross-file plugin behavior. Phase 8 remains pending. [Pre-Phase 8 decision](poc/PHASE-8-READINESS.md)

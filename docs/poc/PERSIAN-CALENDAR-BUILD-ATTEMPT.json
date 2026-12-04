@@ -1,0 +1,298 @@
+{
+  "plugin": "Persian Calendar 1.5.2",
+  "buildPhp": "8.5.13",
+  "buildExit": 3,
+  "completeSetSuccess": false,
+  "completeSetFirstDiagnostic": {
+    "severity": "error",
+    "code": "SPP_C_DECLARATION",
+    "stage": "compile",
+    "message": "A declaration or call target could not be linked.",
+    "source": "persian-calendar.php",
+    "line": 13,
+    "column": 1,
+    "feature": "source",
+    "remediation": "Check names and the module source selection."
+  },
+  "manifest": null,
+  "units": [
+    {
+      "source": "persian-calendar.php",
+      "sourceSha256": "6406965033dbf339ac6520fb59107ff8d9f8ffce1a972750c28813301d2dae2c",
+      "plannedBootstrap": "persian-calendar.php",
+      "plannedPackage": "persian-calendar.spb",
+      "individuallyAccepted": false,
+      "diagnosticCount": 22,
+      "firstDiagnostic": {
+        "severity": "error",
+        "code": "SPP_C_DECLARATION",
+        "stage": "compile",
+        "message": "A declaration or call target could not be linked.",
+        "source": "persian-calendar.php",
+        "line": 13,
+        "column": 1,
+        "feature": "source",
+        "remediation": "Check names and the module source selection."
+      }
+    },
+    {
+      "source": "includes/class-persca-admin.php",
+      "sourceSha256": "497de88b8ab053063f62e9eab6277cac24aba5ddbd74d93f5706b0bd511edaba",
+      "plannedBootstrap": "includes/class-persca-admin.php",
+      "plannedPackage": "includes/class-persca-admin.spb",
+      "individuallyAccepted": false,
+      "diagnosticCount": 50,
+      "firstDiagnostic": {
+        "severity": "error",
+        "code": "SPP_C_DECLARATION",
+        "stage": "compile",
+        "message": "A declaration or call target could not be linked.",
+        "source": "includes/class-persca-admin.php",
+        "line": 14,
+        "column": 1,
+        "feature": "source",
+        "remediation": "Check names and the module source selection."
+      }
+    },
+    {
+      "source": "includes/class-persca-date-converter.php",
+      "sourceSha256": "e3d73f6a122c73729c9fb7eb66e24f786f495afb8182fc819b71124098593f31",
+      "plannedBootstrap": "includes/class-persca-date-converter.php",
+      "plannedPackage": "includes/class-persca-date-converter.spb",
+      "individuallyAccepted": false,
+      "diagnosticCount": 50,
+      "firstDiagnostic": {
+        "severity": "error",
+        "code": "SPP_C_DECLARATION",
+        "stage": "compile",
+        "message": "A declaration or call target could not be linked.",
+        "source": "includes/class-persca-date-converter.php",
+        "line": 14,
+        "column": 1,
+        "feature": "source",
+        "remediation": "Check names and the module source selection."
+      }
+    },
+    {
+      "source": "includes/class-persca-plugin.php",
+      "sourceSha256": "fff2751e26abcfd249d828e09715181c8b159d7257fab5f68bb0d37bef8945ac",
+      "plannedBootstrap": "includes/class-persca-plugin.php",
+      "plannedPackage": "includes/class-persca-plugin.spb",
+      "individuallyAccepted": false,
+      "diagnosticCount": 50,
+      "firstDiagnostic": {
+        "severity": "error",
+        "code": "SPP_C_DECLARATION",
+        "stage": "compile",
+        "message": "A declaration or call target could not be linked.",
+        "source": "includes/class-persca-plugin.php",
+        "line": 13,
+        "column": 1,
+        "feature": "source",
+        "remediation": "Check names and the module source selection."
+      }
+    },
+    {
+      "source": "integrate/acf.php",
+      "sourceSha256": "c1960e126b612ca1ab412e4b58af2872091ee6dabdf0d7670add2235e3395549",
+      "plannedBootstrap": "integrate/acf.php",
+      "plannedPackage": "integrate/acf.spb",
+      "individuallyAccepted": false,
+      "diagnosticCount": 50,
+      "firstDiagnostic": {
+        "severity": "error",
+        "code": "SPP_C_DECLARATION",
+        "stage": "compile",
+        "message": "A declaration or call target could not be linked.",
+        "source": "integrate/acf.php",
+        "line": 12,
+        "column": 1,
+        "feature": "source",
+        "remediation": "Check names and the module source selection."
+      }
+    },
+    {
+      "source": "integrate/edd.php",
+      "sourceSha256": "b690e7ceac61e1dfed8d9e59fb1e62966318314026fd15e3c3f497388b6a9928",
+      "plannedBootstrap": "integrate/edd.php",
+      "plannedPackage": "integrate/edd.spb",
+      "individuallyAccepted": false,
+      "diagnosticCount": 50,
+      "firstDiagnostic": {
+        "severity": "error",
+        "code": "SPP_C_DECLARATION",
+        "stage": "compile",
+        "message": "A declaration or call target could not be linked.",
+        "source": "integrate/edd.php",
+        "line": 10,
+        "column": 1,
+        "feature": "source",
+        "remediation": "Check names and the module source selection."
+      }
+    },
+    {
+      "source": "integrate/jet-appointments-booking.php",
+      "sourceSha256": "02a617e9a17ddcc736ebb3ce7d304edaeacf79e26cf9317105edcea519692316",
+      "plannedBootstrap": "integrate/jet-appointments-booking.php",
+      "plannedPackage": "integrate/jet-appointments-booking.spb",
+      "individuallyAccepted": false,
+      "diagnosticCount": 50,
+      "firstDiagnostic": {
+        "severity": "error",
+        "code": "SPP_C_DECLARATION",
+        "stage": "compile",
+        "message": "A declaration or call target could not be linked.",
+        "source": "integrate/jet-appointments-booking.php",
+        "line": 13,
+        "column": 1,
+        "feature": "source",
+        "remediation": "Check names and the module source selection."
+      }
+    },
+    {
+      "source": "integrate/jet-booking.php",
+      "sourceSha256": "e81f9a6a5de49e490a093fa9f529073f793f74598b1defa3030d65ab034176ce",
+      "plannedBootstrap": "integrate/jet-booking.php",
+      "plannedPackage": "integrate/jet-booking.spb",
+      "individuallyAccepted": false,
+      "diagnosticCount": 20,
+      "firstDiagnostic": {
+        "severity": "error",
+        "code": "SPP_C_DECLARATION",
+        "stage": "compile",
+        "message": "A declaration or call target could not be linked.",
+        "source": "integrate/jet-booking.php",
+        "line": 13,
+        "column": 1,
+        "feature": "source",
+        "remediation": "Check names and the module source selection."
+      }
+    },
+    {
+      "source": "integrate/jet-engine.php",
+      "sourceSha256": "120f75965a4bbc70ed59710c25ab8ce868b1f7e4d6f9b9119e28c271bbd47be5",
+      "plannedBootstrap": "integrate/jet-engine.php",
+      "plannedPackage": "integrate/jet-engine.spb",
+      "individuallyAccepted": false,
+      "diagnosticCount": 50,
+      "firstDiagnostic": {
+        "severity": "error",
+        "code": "SPP_C_DECLARATION",
+        "stage": "compile",
+        "message": "A declaration or call target could not be linked.",
+        "source": "integrate/jet-engine.php",
+        "line": 6,
+        "column": 1,
+        "feature": "source",
+        "remediation": "Check names and the module source selection."
+      }
+    },
+    {
+      "source": "integrate/jet-form-builder.php",
+      "sourceSha256": "5775fbf43b44e2e45c2928f92511f94d32efdbe52ee7b346d8e74b249976b563",
+      "plannedBootstrap": "integrate/jet-form-builder.php",
+      "plannedPackage": "integrate/jet-form-builder.spb",
+      "individuallyAccepted": false,
+      "diagnosticCount": 18,
+      "firstDiagnostic": {
+        "severity": "error",
+        "code": "SPP_C_DECLARATION",
+        "stage": "compile",
+        "message": "A declaration or call target could not be linked.",
+        "source": "integrate/jet-form-builder.php",
+        "line": 6,
+        "column": 1,
+        "feature": "source",
+        "remediation": "Check names and the module source selection."
+      }
+    },
+    {
+      "source": "integrate/jet-smart-filters.php",
+      "sourceSha256": "8868f909e5e1f494e66bf360a3748565adcd1adcd40812803a085a3c477564bc",
+      "plannedBootstrap": "integrate/jet-smart-filters.php",
+      "plannedPackage": "integrate/jet-smart-filters.spb",
+      "individuallyAccepted": false,
+      "diagnosticCount": 33,
+      "firstDiagnostic": {
+        "severity": "error",
+        "code": "SPP_C_DECLARATION",
+        "stage": "compile",
+        "message": "A declaration or call target could not be linked.",
+        "source": "integrate/jet-smart-filters.php",
+        "line": 6,
+        "column": 1,
+        "feature": "source",
+        "remediation": "Check names and the module source selection."
+      }
+    },
+    {
+      "source": "integrate/persca-integration-helpers.php",
+      "sourceSha256": "a09a0abd7d73e132d1311966cce8a057ab6ca595f9c2d6e9498e9e118768a673",
+      "plannedBootstrap": "integrate/persca-integration-helpers.php",
+      "plannedPackage": "integrate/persca-integration-helpers.spb",
+      "individuallyAccepted": false,
+      "diagnosticCount": 50,
+      "firstDiagnostic": {
+        "severity": "error",
+        "code": "SPP_C_DECLARATION",
+        "stage": "compile",
+        "message": "A declaration or call target could not be linked.",
+        "source": "integrate/persca-integration-helpers.php",
+        "line": 11,
+        "column": 1,
+        "feature": "source",
+        "remediation": "Check names and the module source selection."
+      }
+    },
+    {
+      "source": "integrate/woocommerce.php",
+      "sourceSha256": "322f01239c75fca949d4840bf01d22c4b6c764b69cc46e737e4d0d5beb7debdc",
+      "plannedBootstrap": "integrate/woocommerce.php",
+      "plannedPackage": "integrate/woocommerce.spb",
+      "individuallyAccepted": false,
+      "diagnosticCount": 50,
+      "firstDiagnostic": {
+        "severity": "error",
+        "code": "SPP_C_DECLARATION",
+        "stage": "compile",
+        "message": "A declaration or call target could not be linked.",
+        "source": "integrate/woocommerce.php",
+        "line": 27,
+        "column": 1,
+        "feature": "source",
+        "remediation": "Check names and the module source selection."
+      }
+    }
+  ],
+  "nonPhpSourceDigests": {
+    "assets/css/admin.css": "bb6b46626b65ae04a840e8af2cab1fabeb31a1153200bc52c0d21b388236afb0",
+    "assets/css/dashboard-font.css": "4804a9ac31b71746a48a2df67e32f8795e597f3d897b9ea3b57ed0adf3551f7b",
+    "assets/css/font/VazirMatn/VazirmatnVF.woff2": "4e3fa217d38fdafc1fea4414ceb58ca5e662cf0ab5fa735a8c8c20e8b42cad92",
+    "assets/css/gutenberg-calendar.css": "a58eb27e1d22dabcd4e2b22d83a1878832266d09631a91e6eb581b6f1af32f26",
+    "assets/css/integrate-jet.css": "8ad6ad9256d34b07e97e884003cf0727546878165be5d26a74f8aab5a42dfc01",
+    "assets/css/integrate-woocommerce-calendar.css": "45cd4b10dea49d1acc1c68d151af27e44dc7b4eace89a9ef9fc711ef52c884f4",
+    "assets/css/persian-calendar-front.css": "287671f7a851a5c4cac70ba5a4ada7752487b1f3352c1314dae3f25e395dbffd",
+    "assets/images/acf.png": "6101722c9332b9d9710d1e2c829f6c5a2c6a040e291cd170d6f30020e4ec61dc",
+    "assets/images/edd.png": "29b3747432cb65593f05a8ce269c9e3677a62b4b8638085ed9ef452e160ee5c7",
+    "assets/images/icon.png": "52579ec4d145b2e8ad0253256e4573b052c7a49832b757788f9ca5323e469fde",
+    "assets/images/jet-appointments.png": "d5c9043628f4df3ab51fb47ce645f5c8fe89b72a6d22efd54722b0dbe0d43762",
+    "assets/images/jet-booking.png": "4003ca7e48bb5607dec1d4fe4eefffe5090509e8d2562e948550d0cb9a4eb686",
+    "assets/images/jet-engine.png": "111864460bdb3b1941a995d90bf8844191ef851b26e7880fe11b02acacc7d17e",
+    "assets/images/jet-form-builder.png": "40adabbb439020fc51a54fa5355dfc02a8e9c48468461c081be4f3971665aba3",
+    "assets/images/jet-smart-filters.png": "eba572e74cb60ee0038a0c7a04d9a87a5c45339b65ba7216a34c96257a655a64",
+    "assets/images/woocommerce.png": "7f93d726509aa4e5e48c4f97090639a2715462027602a936c5f6dd50322efe9d",
+    "assets/js/admin-timewrap.js": "89e4fc5ddb9e0d527b5a00a99db1e66482c8e8cbfde2d99055bd7242307d8532",
+    "assets/js/gutenberg.js": "4c36a920aefff315a5f39526912472d07e8bcdc8a6a47695ee5d9eabbe1c5dbf",
+    "assets/js/integrate-acf.js": "72da5b6db204d72bb0061104725c098c7740808756ad2d75a42bd5c72165df1e",
+    "assets/js/integrate-edd.js": "2a94e0434be679ec780941b8248537c37e61cea4d51eb849db17bf5029479594",
+    "assets/js/integrate-jet-appointments.js": "0ac0e22e1362a32692d86cb62d5712db9bcd0e985de1809c93ab5ac291975216",
+    "assets/js/integrate-jet-booking.js": "60cefd0debb33af1b98c76c9925f55854d01ee6ef9f961438b3c76e6ba44c129",
+    "assets/js/integrate-jet-engine.js": "f33e79f11301be2e176c30e6cc34ec1eab885f802109b07a7b87f6298731ca86",
+    "assets/js/integrate-jet-form-builder.js": "2d99c0b28197a6576251c69f0a30e1a5d78181c733531a70a1619556bb650f64",
+    "assets/js/integrate-jet-smart-filters.js": "8258faa3f0dec46cc1cb3d8dc4db826abcc8f3071840222f2edeee8a88d5cf20",
+    "assets/js/integrate-woocommerce.js": "22012ee9fd505f2073dba3133486e257b0d5f9a9ff94cdfd0bd0d0582975c354",
+    "assets/js/persian-calendar.js": "141c18635afb9b63d6a5f6c42733286f548e03aabb24e2cebd032cf10dbc9cc2",
+    "readme.txt": "c11db20837faa24f36b0e8e8fd85e289b51063e3b28749249d2b18de2c6b8c8b"
+  },
+  "publishedFiles": []
+}
