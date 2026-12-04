@@ -38,6 +38,7 @@ The project specifications and explicit user requirements set the baseline. They
 ## Implemented Phase 1 components
 
 - Compiler-only Composer manifest and lockfile in `Libs` pin PHP-Parser 5.10.0. The parser targets PHP 8.0, retains source ranges and lexical names, and reads selected PHP as data.
+- Source inputs may omit the strict-types directive or specify `0` or `1`. Exact-type proofs still reject operations that would rely on scalar coercion. Build and standalone Runtime regression suites passed on PHP 8.3.6 and 8.5.13, and the existing deployment inventory matched byte for byte. [Source contract](architecture/ADR/ADR-011-phase-1-compiler-contract.md#consequences)
 - The feature registry and recursive analyzer reject unmapped or disallowed AST forms, check declarations and cross-file names, and verify initialization, type and value facts, call targets, and the WordPress policy.
 - The transformer returns deterministic typed IR with explicit forward blocks and terminators. The independent validator checks scope, flow, references, types, and policy from IR alone. [Feature registry](compiler/FEATURE-REGISTRY.md) · [IR contract](compiler/IR-SPEC.md) · [AST transformation](compiler/AST-TRANSFORMATION.md) · [Diagnostics](compiler/DIAGNOSTICS.md)
 

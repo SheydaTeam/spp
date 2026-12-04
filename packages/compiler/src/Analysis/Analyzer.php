@@ -82,7 +82,8 @@ final class Analyzer
 
     private function module(ParsedSource $file): ModuleInfo
     {
-        $namespace = $file->statements[1];
+        // Syntax inspection admits only one named namespace after any file directive.
+        $namespace = $file->statements[array_key_last($file->statements)];
         $name = $namespace->name->toString();
         $this->require($file, $namespace->name, SymbolName::isQualified($name), 'namespace', 'Use an ASCII namespace name.', DiagnosticCode::Declaration);
         $imports = [];

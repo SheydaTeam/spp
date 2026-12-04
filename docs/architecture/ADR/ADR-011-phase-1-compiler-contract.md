@@ -24,4 +24,6 @@ Phase 1 requires an approved source subset and an exact PHP-Parser release. ADR 
 
 The narrow profile gives the first compiler a fixed acceptance target and limits the proof obligations for each feature. Legal PHP outside the profile fails with an actionable build diagnostic. Phase 1 tests must cover every accepted form, unsupported nodes in dead source, the exact reference class, deterministic IR, and the native baseline on each target minor. Source parsing and analysis operate on bounded inputs as data. Only the separate test harness executes vetted native fixtures. Build diagnostics retain product-relative locations and present structured errors without internal traces.
 
+The source contract was amended on 2026-12-04 to allow an omitted strict-types declaration or an explicit `0` or `1`. Argument, return and property checks still require exact types, so the compiler accepts programs whose supported operations need no scalar coercion. The declaration is source metadata and adds no IR operation or bytecode instruction. [Source contract](ADR-003-php-subset.md#source-contract)
+
 The implementation status records the local and hosted verification evidence separately. [Implementation status](../../IMPLEMENTATION-STATUS.md)

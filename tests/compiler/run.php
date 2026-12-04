@@ -82,6 +82,37 @@ try {
     check(InstalledVersions::getPrettyVersion('nikic/php-parser') === 'v5.10.0', 'PHP-Parser release is pinned');
     check(ParserAdapter::SOURCE_VERSION === '8.0', 'Source language target is explicit');
     $parser = new ParserAdapter();
+    $missingStrictTypes = 'tests/compiler/fixtures/missing-strict-types.php';
+    $withoutDirective = file_get_contents($root . '/' . $missingStrictTypes);
+    $routine = 'function value(int $input): int { return $input; }';
+    foreach (['', 'declare(strict_types=0);', 'declare(strict_types=1);'] as $directive) {
+        $contents = str_replace('<?php', '<?php' . ($directive === '' ? '' : "\n$directive"), $withoutDirective);
+        $program = $compiler->compile([new SourceFile($missingStrictTypes, $contents . $routine)]);
+        $compiled = $program->modules[0]->declarations[0];
+        check($compiled->symbol === 'Fixture\\value' && $compiled->location->file === $missingStrictTypes
+            && $compiled->location->startLine === ($directive === '' ? 3 : 4),
+            'All supported source headers preserve the declaration and its source line');
+    }
+
+    foreach (['declare(ticks=1);', 'declare(strict_types=2);', 'declare(strict_types=1, ticks=1);'] as $directive) {
+        rejects([new SourceFile('invalid-directive.php', "<?php\n$directive\nnamespace Fixture;")],
+            'source', DiagnosticCode::Declaration);
+    }
+    rejects([new SourceFile('late-directive.php', '<?php namespace Fixture; declare(strict_types=1);')],
+        'source', DiagnosticCode::UnsupportedSyntax);
+    rejects([new SourceFile('weak-call.php', $withoutDirective . $routine . ' function caller(): int { return value("12"); }')],
+        'type', DiagnosticCode::UnsupportedSemantics);
+    rejects([new SourceFile('weak-return.php', $withoutDirective . 'function value(): int { return "12"; }')],
+        'flow', DiagnosticCode::UnsupportedSemantics);
+
+    $guarded = new SourceFile('guarded.php', "<?php\nif (!defined('ABSPATH')) { exit; }\n");
+    $declarationErrors = array_values(array_filter(rejects([$guarded], 'namespace', DiagnosticCode::Declaration),
+        static fn (Diagnostic $diagnostic): bool => $diagnostic->code === DiagnosticCode::Declaration));
+    check(count($declarationErrors) === 1
+        && $declarationErrors[0]->location->startLine === 1 && $declarationErrors[0]->featureId === 'namespace'
+        && $declarationErrors[0]->message === 'Declare a named namespace.',
+        'The global guard still requires a named namespace');
+
     $multi = new SourceFile('multi.php', <<<'SOURCE'
 <?php
 declare(strict_types=1);

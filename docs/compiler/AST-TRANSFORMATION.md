@@ -15,6 +15,6 @@ Lexical normalization retains the spelling and parser range of every name. The a
 | Static closure with by-value captures | Nested routine and closure creation with ordered initialized string reads. |
 | Conditional and blocks | Forward branch blocks, jumps, and a continuation block when control can reach it. |
 | Return and approved constructor throw | Explicit terminators. An allowed void fallthrough becomes a bare return. |
-| Strict-types header and empty statements | Validated file metadata and empty statements with no executable operation. |
+| Optional strict-types directive and empty statements | Validated file metadata and empty statements with no executable operation. The same exact-type proofs apply with or without the directive. |
 
 The transformer uses the checked AST and its semantic facts. It preserves source ranges, expression nesting, argument and capture order, and the declared spelling of class, function, method, and property symbols. A missing transformer is an internal invariant failure. The compiler returns no partial IR on error. [Transformer](../../packages/compiler/src/Analysis/Transformer.php)

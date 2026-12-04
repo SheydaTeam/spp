@@ -41,7 +41,7 @@ final class FeatureRegistry
 
     public function __construct()
     {
-        $this->define('source', FeatureStatus::Limited, ['Stmt_Declare', 'DeclareItem', 'Stmt_Nop', 'Name', 'Name_FullyQualified', 'Name_Relative', 'Identifier', 'VarLikeIdentifier'], 'Use a standard PHP opening tag and declare(strict_types=1) before the namespace.', ['parser']);
+        $this->define('source', FeatureStatus::Limited, ['Stmt_Declare', 'DeclareItem', 'Stmt_Nop', 'Name', 'Name_FullyQualified', 'Name_Relative', 'Identifier', 'VarLikeIdentifier'], 'Use a standard PHP opening tag, an optional leading strict-types directive, and one named namespace.', ['parser']);
         $this->define('namespace', FeatureStatus::Limited, ['Stmt_Namespace', 'Stmt_Use', 'UseItem'], 'Use one named namespace per file and ordinary class or function imports.', ['name-resolution', 'declaration-linking']);
         $this->define('function', FeatureStatus::Limited, ['Stmt_Function', 'Expr_FuncCall', 'Arg'], 'Use statically resolved, nonrecursive calls with exact positional arity and types.', ['declaration-linking', 'call-graph']);
         $this->define('class', FeatureStatus::Limited, ['Stmt_Class', 'Expr_New'], 'Use selected final classes with an explicit constructor and static dispatch.', ['declaration-linking', 'definite-initialization']);

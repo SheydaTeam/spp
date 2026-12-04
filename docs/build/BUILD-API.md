@@ -17,7 +17,7 @@ $config = BuildConfig::fromArray([
 ]);
 
 $request = new BuildRequest($config, [
-    new SourceFile('src/price.php', '<?php declare(strict_types=1); namespace Product; function price(): int { return 100; }'),
+    new SourceFile('src/price.php', '<?php namespace Product; function price(): int { return 100; }'),
 ]);
 
 // Provision $trustedKeys and $releaseSigner from trusted infrastructure.
@@ -39,6 +39,8 @@ if ($result->isSuccessful()) {
 `BuildResult` implements `JsonSerializable`. JSON includes the report and diagnostics while access to raw SPB is explicit through `artifact->packageBytes`. An unsuccessful result has a null artifact. Public diagnostics include stable error code, severity, stage, and safe location and remediation when available.
 
 API v1 keeps the documented signatures, required fields, and meanings stable. Consumers should accept additional result fields and fields marked nullable. A breaking change requires a new API version. The API accepts and returns values without exposing compiler, IR, or VM state. [Configuration](BUILD-CONFIGURATION.md) · [Report schema](BUILD-MANIFEST.md)
+
+Source inputs may omit `declare(strict_types=1)`. The compiler still requires exact types for protected arguments and return values and rejects operations that would require PHP scalar coercion. [Source contract](../architecture/ADR/ADR-003-php-subset.md#source-contract)
 
 ## Independent protected artifacts
 

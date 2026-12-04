@@ -95,6 +95,15 @@ try {
     $single = $service->build($product, [$plugin], $keys, $signer);
     confirm($single->isSuccessful(), 'Single artifact set ' . json_encode($single));
     $service->validate($single, $product, $keys);
+    foreach (['', 'declare(strict_types=0);'] as $directive) {
+        $unit = new ProtectedSourceUnit(new SourceFile($plugin->source->path,
+            str_replace('declare(strict_types=1);', $directive, $pluginSource)), $plugin->functions);
+        $optional = $service->build($product, [$unit], $keys, $signer);
+        confirm($optional->isSuccessful(), 'A protected source can omit strict types or explicitly disable it.');
+        $service->validate($optional, $product, $keys);
+        confirm($optional->manifest === $single->manifest && $optional->deploymentFiles() === $single->deploymentFiles(),
+            'Source directives produce identical deployment bytes for code that uses exact types.');
+    }
     confirm(array_keys($single->files) === ['plugin.php', 'plugin.spb'], 'Single artifact names.');
     confirm(!str_contains($single->files['plugin.php'], 'Internal note')
         && !str_contains($single->files['plugin.php'], 'plugin-value')
@@ -157,6 +166,24 @@ namespace Fixture\Cross;
 use function Fixture\Z\label;
 function read(): string { return label(); }
 SOURCE));
+    $invalidDirective = new ProtectedSourceUnit(new SourceFile('invalid-directive.php', "<?php\ndeclare(ticks=1);\nnamespace Fixture;"));
+    $guarded = new ProtectedSourceUnit(new SourceFile('guarded.php', "<?php\nif (!defined('ABSPATH')) { exit; }\n"));
+    $failed = $service->build($product, [$invalidDirective, $guarded], $keys, $signer);
+    confirm(!$failed->isSuccessful() && $failed->manifest === null && $failed->runtime === null
+        && $failed->deploymentFiles() === [] && count($failed->diagnostics) === 1, 'Source profile failure is atomic.');
+    $diagnostic = $failed->diagnostics[0];
+    confirm($diagnostic->code === 'SPP_C_DECLARATION' && $diagnostic->stage === 'compile' && $diagnostic->feature === 'source'
+        && $diagnostic->source === 'invalid-directive.php' && $diagnostic->line === 2 && $diagnostic->column === 1
+        && $diagnostic->message === 'The source has an unsupported opening tag or file directive.',
+        'The first source profile error describes the invalid directive with its original code and range.');
+
+    $failed = $service->build($product, [$guarded, $invalidDirective], $keys, $signer);
+    $diagnostic = $failed->diagnostics[array_key_last($failed->diagnostics)];
+    confirm(!$failed->isSuccessful() && $failed->deploymentFiles() === [] && $diagnostic->code === 'SPP_C_DECLARATION'
+        && $diagnostic->source === 'guarded.php' && $diagnostic->feature === 'namespace' && $diagnostic->line === 1
+        && $diagnostic->message === 'A namespace declaration or import is missing or invalid.',
+        'The namespace diagnostic remains visible when the guarded source is first.');
+
     $same = new ProtectedSourceUnit(new SourceFile('duplicate.php', $pluginSource));
     $caseOnly = new ProtectedSourceUnit(new SourceFile('z/admin.php', $pluginSource));
     $badExport = new ProtectedSourceUnit($plugin->source, ['Fixture\Plugin\unknown']);

@@ -158,7 +158,13 @@ final class BuildService
             DiagnosticCode::Syntax => ['PHP parsing or lexical name resolution failed.', 'Check syntax and imports at the reported location.'],
             DiagnosticCode::UnsupportedSyntax, DiagnosticCode::UnsupportedSemantics =>
                 ['The selected construct is outside the approved PHP subset.', 'Move the construct to native PHP or use a supported equivalent.'],
-            DiagnosticCode::Declaration => ['A declaration or call target could not be linked.', 'Check names and the module source selection.'],
+            DiagnosticCode::Declaration => match ($diagnostic->featureId) {
+                'source' => ['The source has an unsupported opening tag or file directive.',
+                    'Start with <?php and use at most one leading declare(strict_types=0) or declare(strict_types=1).'],
+                'namespace' => ['A namespace declaration or import is missing or invalid.',
+                    'Use one named namespace per source unit and valid class or function imports.'],
+                default => ['A declaration or call target could not be linked.', 'Check names and the module source selection.'],
+            },
             DiagnosticCode::Limit => ['The module exceeds a compiler limit.', 'Reduce the selected module size.'],
             DiagnosticCode::Source => ['The source selection could not be compiled.', 'Check the source unit paths and contents.'],
             DiagnosticCode::Bytecode => ['The module could not be emitted as verified bytecode.', 'Check the routine against the bytecode limits.'],

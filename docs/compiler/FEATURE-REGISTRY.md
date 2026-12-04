@@ -5,7 +5,7 @@ The registry maps stable feature IDs to their status, PHP-Parser forms, semantic
 | Status | Implemented behavior |
 | --- | --- |
 | Supported | `literal.keyword` admits the PHP built-ins `true`, `false`, and `null`. |
-| Limited | Files use strict types and one named namespace with ordinary class and function imports. Linked declarations can span namespaces and files. |
+| Limited | Files use one named namespace with ordinary class and function imports and may start with `declare(strict_types=0)` or `declare(strict_types=1)`. Protected arguments, returns, and assignments to typed properties require exact types regardless of the directive. Linked declarations can span namespaces and files. |
 | Limited | Named functions and public instance methods have required positional parameters and supported return types. Protected dispatch requires a provable target and matching arity and types. |
 | Limited | Final classes have explicit constructors and private string or closure properties. Access must match the lexical owner and receiver. Constructors initialize all properties on every normal exit and allow local work and static capture, with separately checked literal throws. |
 | Limited | String and integer literals, initialized locals, standalone stores, strict identity, string concatenation, and provably non-overflowing integer arithmetic. |

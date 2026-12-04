@@ -27,16 +27,19 @@ final class SyntaxAnalyzer
         $errors = [];
         $count = 0;
         $header = $file->statements[0] ?? null;
-        $option = $header instanceof Stmt\Declare_ ? ($header->declares[0] ?? null) : null;
         $first = $file->tokens[0] ?? null;
-        if (
-            $first?->id !== T_OPEN_TAG || strncasecmp($first->text, '<?php', 5) !== 0
-            || !$header instanceof Stmt\Declare_ || $header->stmts !== null || count($header->declares) !== 1
-            || $option === null
-            || strtolower($option->key->toString()) !== 'strict_types'
-            || !$option->value instanceof Scalar\Int_ || $option->value->value !== 1
-        ) {
-            $errors[] = $this->issue($file, $header, 'source', 'Start the source with <?php and declare(strict_types=1);.', DiagnosticCode::Declaration);
+        if ($first?->id !== T_OPEN_TAG || strncasecmp($first->text, '<?php', 5) !== 0) {
+            $errors[] = $this->issue($file, $header, 'source', 'Start the source with <?php.', DiagnosticCode::Declaration);
+        }
+        if ($header instanceof Stmt\Declare_) {
+            $option = $header->declares[0] ?? null;
+            if ($header->stmts !== null || count($header->declares) !== 1 || $option === null
+                || strtolower($option->key->toString()) !== 'strict_types'
+                || !$option->value instanceof Scalar\Int_ || !in_array($option->value->value, [0, 1], true)) {
+                $errors[] = $this->issue($file, $header, 'source',
+                    'The only supported file directive is a leading declare(strict_types=0) or declare(strict_types=1).',
+                    DiagnosticCode::Declaration);
+            }
         }
 
         $namespaces = 0;
@@ -46,8 +49,8 @@ final class SyntaxAnalyzer
                 if ($node->name === null || $namespaces > 1) {
                     $errors[] = $this->issue($file, $node, 'namespace', 'Compile one named namespace per file.', DiagnosticCode::Declaration, 'Split additional namespace blocks into separate source files.');
                 }
-            } elseif ($index > 0 || $node !== $header || !$node instanceof Stmt\Declare_) {
-                $errors[] = $this->issue($file, $node, 'source', 'Only the strict-types declaration and named namespace are allowed at file scope.');
+            } elseif ($index !== 0 || !$node instanceof Stmt\Declare_) {
+                $errors[] = $this->issue($file, $node, 'source', 'Only a named namespace and an optional leading strict-types declaration are allowed at file scope.');
             }
             $this->visit($file, $node, null, 1, $count, $errors);
             if (count($errors) >= self::MAX_DIAGNOSTICS || $count > self::MAX_NODES) {
