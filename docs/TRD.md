@@ -128,6 +128,7 @@ There is no SPP licensing server or licensing subsystem.
 - The compiler must preserve the original source unit's typing mode and the call-site typing mode for every relevant call. It must not infer strictness from the project, package, directory, or another source unit.
 - Cross-file calls must preserve the typing mode of the caller, not silently inherit the callee file's mode.
 - Calls crossing the VM/native PHP bridge must preserve PHP-compatible scalar argument and return-type behavior. If the current bridge cannot faithfully preserve a particular case, the compiler must reject that case with a dedicated, actionable diagnostic rather than changing behavior.
+- Native parameters that PHP leaves untyped must receive their arguments unchanged. The current WordPress capabilities enforce their approved argument types before dispatch.
 - The absence of `strict_types` is not an unsupported feature and must never produce a declaration/linking diagnostic.
 - Tests must include weak-mode and strict-mode callers, weak-mode and strict-mode callees, cross-file calls, native PHP imports, scalar parameters, scalar return types, and boundary values. Compare observable behavior with native PHP on every supported PHP version.
 - This policy does not require the compiler to support every PHP construct. Genuine unsupported syntax or semantics must still be rejected precisely.

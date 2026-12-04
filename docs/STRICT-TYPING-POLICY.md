@@ -6,7 +6,7 @@
 
 ## Required implementation behavior
 
-1. Never inject or require `declare(strict_types=1)`.
+1. Never inject or require `declare(strict_types=1)` in protected source.
 2. Preserve each source unit's typing mode.
 3. Preserve the effective caller/call-site mode for scalar-typed calls, including cross-file and Native Bridge calls.
 4. Do not let the Runtime or Bootstrap's own declaration alter protected-code semantics.
@@ -39,4 +39,6 @@ Do not mark a phase complete based solely on removing a validation check. Semant
 
 ## Implementation note (2026-12-04)
 
-IR modules and routines carry a `weak`/`strict` mode. SPB 1.0 records it in bit 2 of the `FUNC` descriptor flags, so every call site inherits its enclosing function's mode without changing the format layout. The VM applies caller-mode coercion to protected and native arguments, callee-mode coercion to returns, and function-mode coercion to typed-property stores. Compiler, bytecode, artifact, package, and VM suites pass on PHP 8.3.6 and 8.5.13; PHP 8.0, 8.1, 8.2, and 8.4 remain pending because those interpreters are absent from the current host. [Implementation status](IMPLEMENTATION-STATUS.md) · [Bytecode spec](BYTECODE-SPEC.md#php-scalar-typing-mode)
+IR validation requires routines to match the typing mode of their source module. SPB 1.0 records that mode in bit 2 of each `FUNC` descriptor. The VM uses the caller's mode to bind protected arguments, the callee's mode to bind returns, and the enclosing routine's mode for typed-property stores.
+
+Current WordPress capabilities check their approved argument types and forward values unchanged because their PHP parameters are untyped. Unsupported argument types receive the `type` feature diagnostic. Native callbacks continue to bind parameters through PHP's own typed wrappers. [Implementation status](IMPLEMENTATION-STATUS.md) · [Bytecode spec](BYTECODE-SPEC.md#php-scalar-typing-mode)

@@ -268,7 +268,7 @@ final class Machine
                         $frame->push($this->call($loaded, $operand, $args, $budget, $object, [], $function->isWeak()));
                         break;
                     case Opcode::NATIVE_CALL:
-                        $frame->push($this->native($loaded, $operand, $args, $budget, $function->isWeak()));
+                        $frame->push($this->native($loaded, $operand, $args, $budget));
                         break;
                     case Opcode::CLOSURE_CREATE:
                         foreach ($args as $value) {
@@ -343,7 +343,7 @@ final class Machine
     }
 
     /** @param list<mixed> $args */
-    private function native(LoadedModule $loaded, int $index, array $args, ExecutionBudget $budget, bool $weak): mixed
+    private function native(LoadedModule $loaded, int $index, array $args, ExecutionBudget $budget): mixed
     {
         $id = $loaded->package->module()->module->imports[$index] ?? null;
         if ($id === null || $id === Capability::EXCEPTION || !isset(Capability::TABLE[$id])) {
@@ -355,12 +355,9 @@ final class Machine
         }
         Value::type(Type::STRING, $args[0], $budget);
         if ($shape === 0) {
-            $args[1] = Value::coerce(Type::STRING, $args[1], $weak, $budget);
+            Value::type(Type::STRING, $args[1], $budget);
         } else {
-            $args[2] = Value::coerce(Type::INT, $args[2], $weak, $budget);
-            if ($arity === 4) {
-                $args[3] = Value::coerce(Type::INT, $args[3], $weak, $budget);
-            }
+            Value::type(Type::INT, $args[2], $budget);
             if (!$args[1] instanceof CallbackHandle || $this->bound($args[1])->shape !== $shape
                 || $this->bound($args[1])->module !== $loaded
                 || ($arity === 4 && $args[3] !== ($shape === 1 ? 0 : 2))) {

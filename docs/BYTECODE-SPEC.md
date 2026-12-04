@@ -28,6 +28,8 @@ implementations must not guess.
 
 ## 3. SPB outer container
 
+The approved wire layout is defined in [ADR 001](architecture/ADR/ADR-001-spb-container.md#container-profile).
+
 Conceptual header fields:
 
   -----------------------------------------------------------------------
@@ -104,7 +106,7 @@ The bytecode representation preserves PHP scalar typing semantics without requir
 
 - The typing mode is recorded in bit 2 (`0x04`) of the `FUNC` descriptor flag byte. The bit is set for `weak` and clear for `strict`; the low bits keep the routine kind (`0` ordinary, `1` constructor, `2` static closure). This uses the existing `u8` and does not change the SPB 1.0 section layout or `FUNC` size.
 - Every call instruction inherits the recorded mode of its enclosing function descriptor. That descriptor is the unambiguous execution-context field for the call site; a callee's mode never overwrites the caller's mode for argument binding.
-- The VM uses the caller descriptor's bit for VM-to-VM and VM-to-native argument binding and typed-property stores, and the callee descriptor's bit for return binding. The Native Bridge uses the caller bit for native argument binding; the native wrapper remains responsible for its own return contract.
+- The VM uses the caller descriptor's bit for VM-to-VM argument binding and the enclosing routine's bit for typed-property stores and returns. A native capability with PHP scalar-typed parameters must bind them using the protected caller's mode. The current WordPress imports have untyped PHP parameters and enforce the types in the approved capability contract without coercion. Native callback wrappers bind incoming parameters using PHP's own call-site rules.
 - A missing declaration means `weak`; it is not an error and is never normalized to `strict`. Strict sources leave bit 2 clear.
 - The verifier accepts only the two kind bits plus the weak bit; all other `FUNC` flag bits are rejected. Older runtimes that do not understand the weak bit fail closed instead of silently assuming strict.
 - The exact binary encoding for the mode is frozen in [ADR 004](architecture/ADR/ADR-004-bytecode-and-validation.md#representation). Do not silently change an already frozen SPB field layout; a different encoding requires a versioned format decision.
@@ -179,6 +181,8 @@ IR must preserve required source locations and semantic metadata. It
 must not depend on PHP source text being present at runtime.
 
 ## 9. Initial instruction set
+
+The approved numeric opcode table and descriptor encodings are defined in [ADR 004](architecture/ADR/ADR-004-bytecode-and-validation.md).
 
 Opcode names are conceptual. Numeric opcode allocation and operand
 encoding must be centralized and versioned.

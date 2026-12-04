@@ -156,7 +156,11 @@ final class BuildService
     {
         [$message, $remediation] = match ($diagnostic->code) {
             DiagnosticCode::Syntax => ['PHP parsing or lexical name resolution failed.', 'Check syntax and imports at the reported location.'],
-            DiagnosticCode::UnsupportedSyntax, DiagnosticCode::UnsupportedSemantics =>
+            DiagnosticCode::UnsupportedSemantics => $diagnostic->featureId === 'type'
+                ? ['The selected value cannot be bound with the supported PHP typing semantics.',
+                    'Pass a value of the declared type or the exact type required by the native capability.']
+                : ['The selected construct is outside the approved PHP subset.', 'Move the construct to native PHP or use a supported equivalent.'],
+            DiagnosticCode::UnsupportedSyntax =>
                 ['The selected construct is outside the approved PHP subset.', 'Move the construct to native PHP or use a supported equivalent.'],
             DiagnosticCode::Declaration => match ($diagnostic->featureId) {
                 'source' => ['The source has an unsupported opening tag or file directive.',

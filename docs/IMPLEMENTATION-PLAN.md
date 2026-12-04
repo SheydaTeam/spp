@@ -113,6 +113,7 @@ keep payload encryption out of MVP.
 - Phase 2 must carry typing mode through IR routines and callable descriptors so each call site inherits its enclosing function's mode.
 - Phase 3 must serialize the required per-callable typing metadata in SPB without ambiguity; SPB 1.0 uses bit 2 of the `FUNC` flags.
 - Phases 4–6 must preserve the mode across VM execution, Native Bridge calls, callbacks, and generated artifacts.
+- WordPress bridge tests must check that approved values reach untyped native parameters unchanged and that native callbacks bind arguments according to PHP's call-site rules.
 - Phase 7 must include weak/strict cross-file and native-boundary regression tests on PHP 8.0–8.5.
 - If a specific typing case is not implemented faithfully, reject only that case with a dedicated diagnostic. Do not reject a file merely because it lacks a `declare` statement, and do not emit `SPP_C_DECLARATION` for that reason.
 
@@ -327,7 +328,7 @@ implementation agent:
 >
 > `declare(strict_types=1)` is optional. Absence of the declaration means PHP weak scalar typing and must not block compilation. Never inject the declaration. Preserve strict/weak call-site semantics across source units, VM calls, and Native Bridge calls; add differential tests. A typing case that cannot be preserved must receive a precise unsupported-semantics diagnostic, not a generic declaration/linking error.
 
-Never claim a feature is supported until tests demonstrate its
+> Never claim a feature is supported until tests demonstrate its
 > behavior on all declared PHP versions.
 
 ## 14. Explicit exclusions checklist

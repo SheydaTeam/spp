@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use Spp\Format\ImportPolicy;
 use Spp\Runtime\Bridge\WordPressDispatcher;
+use Spp\Runtime\ModuleConfig;
 use Spp\Runtime\Runtime;
 use Spp\Runtime\RuntimeError;
 use Spp\Tests\WordPress\ReferenceRuntime as Ref;
@@ -43,6 +44,23 @@ foreach (['version.php', 'plugin.php', 'pomo/translations.php', 'l10n.php'] as $
 }
 $early->load('labels');
 $early->close();
+
+require dirname(__DIR__) . '/runtime/weak-native-source.php';
+$weakPolicy = new ImportPolicy(['do_action' => [Ref::REFRESHED]]);
+$weakRuntime = new Runtime($fixtures, [
+    'dispatch' => new ModuleConfig('weak-native.spb', testContext()->keys(), ['Spp\Fixture\WeakNative\dispatch'], [], $weakPolicy),
+], new WordPressDispatcher($weakPolicy));
+$payloads = [];
+$observePayload = static function (mixed $payload) use (&$payloads): void {
+    $payloads[] = $payload;
+};
+add_action(Ref::REFRESHED, $observePayload);
+do_action(Ref::REFRESHED, 7);
+\Spp\Fixture\WeakNative\dispatch('7');
+$weakRuntime->invoke('dispatch', 'Spp\Fixture\WeakNative\dispatch', ['7']);
+expectSame([7, '7', '7'], $payloads, 'WordPress forwards untyped action arguments unchanged');
+remove_action(Ref::REFRESHED, $observePayload);
+$weakRuntime->close();
 
 $dispatcher = new WordPressDispatcher(Ref::policy());
 $host = new Runtime($fixtures, [], $dispatcher);

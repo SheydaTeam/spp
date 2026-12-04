@@ -105,25 +105,38 @@ try {
     check($weak->modules[0]->typingMode === \Spp\Compiler\TypingMode::Weak
         && $weak->modules[0]->declarations[1]->blocks[0]->terminator->value instanceof IR\FunctionCall,
         'Weak call-site mode is recorded');
+    $weakModule = $weak->modules[0];
+    invalidIr(new IR\Program([new IR\Module($weakModule->location, $weakModule->namespace,
+        $weakModule->imports, $weakModule->declarations)]), 'Routine typing mode must match its source module');
     $weakReturn = $compiler->compile([new SourceFile('weak-return.php',
         $withoutDirective . 'function value(): int { return "12"; }')]);
     check($weakReturn->modules[0]->declarations[0]->blocks[0]->terminator instanceof IR\ReturnValue,
         'A weak callee records its return mode');
-    $wpWeak = new Compiler(NativePolicy::wordPressReference());
-    $wpWeak->compile([new SourceFile('weak-native.php', "<?php\nnamespace Fixture;\n"
-        . "function dispatch(): void { \\do_action('spp_poc_labels_refreshed', 7); }\n")]);
-    check(true, 'Weak native arguments accept a scalar conversion');
-    try {
-        (new Compiler(NativePolicy::wordPressReference()))->compile([new SourceFile('strict-native.php',
-            "<?php\ndeclare(strict_types=1);\nnamespace Fixture;\nfunction dispatch(): void { \\do_action('spp_poc_labels_refreshed', 7); }\n")]);
-        throw new RuntimeException('Strict native arguments should reject a scalar conversion.');
-    } catch (CompilationException $error) {
-        check($error->diagnostics[0]->featureId === 'native-import', 'Strict native conversion is rejected at its call site');
+    $wpCompiler = new Compiler(NativePolicy::wordPressReference());
+    foreach (['', 'declare(strict_types=1);'] as $directive) {
+        $dispatch = new SourceFile('native-dispatch.php', "<?php\n$directive\nnamespace Fixture;\n"
+            . "function dispatch(): void { \\do_action('spp_poc_labels_refreshed', 7); }\n");
+        $errors = rejects([$dispatch], 'type', DiagnosticCode::UnsupportedSemantics, $wpCompiler);
+        check(str_contains($errors[0]->message, 'without scalar coercion'),
+            'WordPress dispatch rejects a non-string payload at the call site in both modes');
     }
+    $weakPriority = new SourceFile('native-priority.php', <<<'SOURCE'
+<?php
+namespace Fixture;
+final class Priority {
+    public function __construct() {}
+    public function callback(): void {}
+    public function register(): void { \add_action('spp_poc_refresh_labels', [$this, 'callback'], '010', 0); }
+}
+SOURCE);
+    rejects([$weakPriority], 'type', DiagnosticCode::UnsupportedSemantics, $wpCompiler);
     rejects([new SourceFile('strict-call.php', '<?php declare(strict_types=1);' . substr($withoutDirective, 5)
         . $routine . ' function caller(): int { return value("12"); }')], 'type', DiagnosticCode::UnsupportedSemantics);
     rejects([new SourceFile('strict-return.php', '<?php declare(strict_types=1);' . substr($withoutDirective, 5)
         . 'function value(): int { return "12"; }')], 'flow', DiagnosticCode::UnsupportedSemantics);
+    $strictCaller = source('function caller(): int { return \Fixture\value("12"); }', 'strict-caller.php', 'Caller');
+    rejects([$strictCaller, new SourceFile('weak-callee.php', $withoutDirective . $routine)],
+        'type', DiagnosticCode::UnsupportedSemantics);
 
     $guarded = new SourceFile('guarded.php', "<?php\nif (!defined('ABSPATH')) { exit; }\n");
     $declarationErrors = array_values(array_filter(rejects([$guarded], 'namespace', DiagnosticCode::Declaration),

@@ -22,6 +22,11 @@ function concat(string $left, string $right): string
     return $left . $right;
 }
 
+function callWeak(int $value): int
+{
+    return \Spp\Fixture\Weak\toInt($value);
+}
+
 function first(string $value): string
 {
     return second($value);

@@ -103,6 +103,16 @@ try {
     check(ModuleCodec::encode($verifier->verify($valid)->module) === $valid, 'Module encoding round trip failed.');
     $weak = sections($const() . $retValue, [1], Type::INT, 0, FunctionDescriptor::WEAK);
     check(ModuleCodec::encode($verifier->verify($weak)->module) === $weak, 'Weak function flag round trip failed.');
+    $dispatch = $const() . $const(1) . Opcode::encode(Opcode::NATIVE_CALL, [0, 2]) . $pop . $ret;
+    $dispatchSections = ModuleCodec::encode(new Module(
+        ['spp_poc_labels_refreshed', 7],
+        [new Symbol(Symbol::FUNCTION_, 'Fixture\run')],
+        [],
+        [new FunctionDescriptor(0, null, FunctionDescriptor::WEAK, Type::VOID, [], [], 0, 0, strlen($dispatch))],
+        $dispatch,
+        [5],
+    ));
+    rejects(static fn () => $verifier->verify($dispatchSections, testPolicy()), 'Wrong stack argument type');
     rejects(static fn () => $verifier->verify(sections($ret, [], Type::VOID, 0, 8)), 'Invalid function flags');
     $verifier->verify(sections($const() . $conditional(13) . $const(1) . $retValue . $const(2) . $retValue,
         [false, 42, 27], Type::INT));

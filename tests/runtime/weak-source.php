@@ -57,6 +57,16 @@ function badInt(): int
     return toInt("not-a-number");
 }
 
+function bindInt(string $value): int
+{
+    return toInt($value);
+}
+
+function returnInt(string $value): int
+{
+    return $value;
+}
+
 final class WeakLabel
 {
     private string $text;

@@ -300,7 +300,7 @@ final class Verifier
                 $state->stack[] = $this->protectedCall($index, $opcode, $operand, $args, $function->isWeak());
                 break;
             case Opcode::NATIVE_CALL:
-                $state->stack[] = $this->nativeCall($function, $operand, $args);
+                $state->stack[] = $this->nativeCall($operand, $args);
                 break;
             case Opcode::CLOSURE_CREATE:
                 $this->types($args, $closure->captures);
@@ -385,7 +385,7 @@ final class Verifier
     }
 
     /** @param list<ValueProof> $args */
-    private function nativeCall(FunctionDescriptor $function, int $index, array $args): ValueProof
+    private function nativeCall(int $index, array $args): ValueProof
     {
         $capability = $this->module->imports[$index] ?? null;
         $this->need($capability !== null && $capability !== Capability::EXCEPTION, 'Invalid native call capability.');
@@ -393,17 +393,13 @@ final class Verifier
         $this->need(count($args) === $arity && $args[0]->literal !== null
             && $this->policy->hook($capability, $args[0]->literal), 'Wrong arity or unapproved literal hook.');
         if ($shape === 0) {
-            $this->types($args, [Type::STRING, Type::STRING], $function->isWeak());
+            $this->types($args, [Type::STRING, Type::STRING]);
         } else {
-            $priority = $args[2]->type === Type::INT
-                || ($function->isWeak() && Type::coercible($args[2]->type, Type::INT));
             $this->need(in_array($args[1]->type, [Type::CLOSURE, ValueProof::CALLBACK], true) && $args[1]->shape === $shape
-                && $priority, 'Wrong native callback shape or priority.');
+                && $args[2]->type === Type::INT, 'Wrong native callback shape or priority.');
             if ($arity === 4) {
                 $expected = $shape === 1 ? 0 : 2;
-                $accepted = $args[3]->type === Type::INT
-                    || ($function->isWeak() && Type::coercible($args[3]->type, Type::INT));
-                $this->need($accepted && $args[3]->min === $expected && $args[3]->max === $expected,
+                $this->need($args[3]->type === Type::INT && $args[3]->min === $expected && $args[3]->max === $expected,
                     'Wrong native accepted-argument count.');
             }
         }

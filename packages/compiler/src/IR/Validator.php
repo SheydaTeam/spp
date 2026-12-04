@@ -12,6 +12,7 @@ use Spp\Compiler\Source\SourceFile;
 use Spp\Compiler\Source\SourceRange;
 use Spp\Compiler\SymbolName;
 use Spp\Compiler\Typing;
+use Spp\Compiler\TypingMode;
 use Spp\Compiler\Value;
 
 final class Validator
@@ -79,14 +80,14 @@ final class Validator
             $this->check(str_starts_with($declaration->symbol, $prefix) && SymbolName::isIdentifier($name)
                 && !isset($aliases[$kind->value . ':' . strtolower($name)]), $declaration, 'A declaration must belong to the module namespace and have no alias collision.');
             if ($declaration instanceof Routine) {
-                $this->indexRoutine($declaration, RoutineKind::Function);
+                $this->indexRoutine($declaration, RoutineKind::Function, $module->typingMode);
             } else {
-                $this->indexClass($declaration);
+                $this->indexClass($declaration, $module->typingMode);
             }
         }
     }
 
-    private function indexClass(ClassDeclaration $class): void
+    private function indexClass(ClassDeclaration $class, TypingMode $typingMode): void
     {
         $key = strtolower($class->symbol);
         $this->check(count($this->classes) < 128 && !isset($this->classes[$key]), $class, 'Duplicate class symbol or class limit exceeded.');
@@ -112,7 +113,7 @@ final class Validator
             $name = strtolower($name);
             $kind = $name === '__construct' ? RoutineKind::Constructor : RoutineKind::Method;
             $this->check($kind === RoutineKind::Constructor || !str_starts_with($name, '__'), $method, 'Unsupported magic method descriptor.');
-            $this->indexRoutine($method, $kind, $class->symbol);
+            $this->indexRoutine($method, $kind, $typingMode, $class->symbol);
             if ($kind === RoutineKind::Constructor) {
                 $this->constructors[$key] = $method;
                 foreach ($method->blocks as $block) {
@@ -126,11 +127,12 @@ final class Validator
         $this->check(isset($this->constructors[$key]), $class, 'A class needs an explicit constructor.');
     }
 
-    private function indexRoutine(Routine $routine, RoutineKind $kind, ?string $owner = null): void
+    private function indexRoutine(Routine $routine, RoutineKind $kind, TypingMode $typingMode, ?string $owner = null): void
     {
         $key = strtolower($routine->symbol);
         $this->check(count($this->routines) < 512 && !isset($this->routines[$key]), $routine, 'Duplicate symbol or routine limit exceeded.');
         $this->check($routine->kind === $kind && $routine->owner === $owner, $routine, 'Routine ownership or kind does not match its declaration.');
+        $this->check($routine->typingMode === $typingMode, $routine, 'Routine typing mode must match its source module.');
         $this->routines[$key] = $routine;
         $this->expectList($routine->parameters, Parameter::class, $routine, 16);
         $this->expectList($routine->captures, Parameter::class, $routine, 16);
@@ -165,7 +167,7 @@ final class Validator
         foreach ($routine->closures as $index => $closure) {
             $this->checkLocation($routine, $closure);
             $this->check($closure->symbol === $routine->symbol . '#' . $index, $closure, 'Invalid closure symbol or declaration order.');
-            $this->indexRoutine($closure, RoutineKind::Closure);
+            $this->indexRoutine($closure, RoutineKind::Closure, $typingMode);
         }
     }
 
@@ -386,18 +388,14 @@ final class Validator
         $shape = $capability->callbackShape();
         if ($shape === null) {
             $dispatch = $this->passive($routine, $state, $arg, $depth + 1);
-            $this->check($dispatch->type === ValueType::String
-                || ($routine->typingMode->isWeak() && Typing::coercible($dispatch->type, ValueType::String)),
-                $arg, 'Dispatch one string-convertible value.');
+            $this->check($dispatch->type === ValueType::String, $arg, 'Dispatch one string value.');
         } else {
             $callback = $this->infer($routine, $state, $arg, $depth + 1);
             $this->check(($callback->type === ValueType::Closure || $callback->type === ValueType::MethodCallback)
                 && $callback->shape === $shape, $arg, 'Wrong callback type or signature for the hook.');
             $priority = $expr->arguments[2];
             $priorityValue = $this->passive($routine, $state, $priority, $depth + 1);
-            $this->check($priorityValue->type === ValueType::Int
-                || ($routine->typingMode->isWeak() && Typing::coercible($priorityValue->type, ValueType::Int)),
-                $priority, 'The hook priority must be an integer.');
+            $this->check($priorityValue->type === ValueType::Int, $priority, 'The hook priority must be an integer.');
             if (isset($expr->arguments[3])) {
                 $count = $this->passive($routine, $state, $expr->arguments[3], $depth + 1);
                 $required = $shape === CallbackShape::Action ? 0 : 2;

@@ -6,7 +6,7 @@
 
 **Phase 1 · Source-to-IR implementation and local matrix pass.** ADR 011 records approval of the compiler contract. Hosted CI remains unverified. [Compiler architecture](compiler/COMPILER-ARCHITECTURE.md) · [Phase 1 compiler contract](architecture/ADR/ADR-011-phase-1-compiler-contract.md)
 
-**Scalar typing policy · IMPLEMENTED.** The compiler records each source unit's `weak`/`strict` mode in IR and in bit 2 of the `FUNC` descriptor flags. Weak VM and native arguments, returns, and typed-property stores use PHP's weak scalar coercion; strict sites keep exact types. Local compiler, bytecode, artifact, package, and VM suites pass on PHP 8.3.6 and 8.5.13. The host currently exposes only those two target interpreters; PHP 8.0, 8.1, 8.2, and 8.4 remain unverified. [Policy](STRICT-TYPING-POLICY.md) · [Bytecode spec](BYTECODE-SPEC.md#php-scalar-typing-mode)
+**Scalar typing policy · IMPLEMENTED.** The compiler records each source unit's `weak`/`strict` mode in IR and in bit 2 of the `FUNC` descriptor flags. Protected calls, returns, and typed-property stores use the applicable mode. The untyped WordPress import parameters receive the original values under the approved capability contract. The local test runs cover PHP 8.3.6 and 8.5.13. PHP 8.0, 8.1, 8.2, and 8.4 remain unverified for this revision. [Policy](STRICT-TYPING-POLICY.md) · [Bytecode spec](BYTECODE-SPEC.md#php-scalar-typing-mode)
 
 **Phase 2 · Complete against the local acceptance criteria.** The version 1.0 generator, verifier, and disassembler passed the applicable PHP 8.0–8.5 checks. Hosted CI remains unverified. [Bytecode ADR](architecture/ADR/ADR-004-bytecode-and-validation.md) · [Verifier and command usage](bytecode/VERIFIER.md)
 
@@ -80,15 +80,15 @@ The project specifications and explicit user requirements set the baseline. They
 | Runtime and product boundaries | Freeze bundle namespace isolation, artifact binding, hook failure cleanup, diagnostic exposure, and the representative Sheyda plugin, theme, WooCommerce and Elementor workflows during the responsible phases. |
 | Security limits | The unmodified runtime can detect unauthorized package modification. Host administrators control runtime code, trust anchors, and observation. Native calls can change WordPress state before failure, and PHP cannot guarantee a diagnostic after host termination or memory exhaustion. |
 | Performance | Phase 7 measured compiler, package verification and actual WordPress core hook dispatch. Release thresholds and measurements with representative installed applications remain open. |
-| Scalar typing matrix | The weak/strict mode is implemented and tested on PHP 8.3.6 and 8.5.13. The PHP 8.0, 8.1, 8.2, and 8.4 differential matrix, including native-boundary coercion on every supported minor, remains open. [Policy](STRICT-TYPING-POLICY.md) · [Bytecode spec](BYTECODE-SPEC.md#php-scalar-typing-mode) |
+| Scalar typing matrix | The PHP 8.0, 8.1, 8.2, and 8.4 differential runs for the current typing implementation remain open. [Policy](STRICT-TYPING-POLICY.md) · [Bytecode spec](BYTECODE-SPEC.md#php-scalar-typing-mode) |
 
 ## Test status
 
 | Verification | Observed result |
 | --- | --- |
 | Dependency installation | Clean Composer install resolved PHP-Parser 5.10.0. `composer audit --locked` reported no advisories. |
-| Compiler and IR | `php tests/compiler/run.php` passed 155 checks on 64-bit PHP 8.3.6 and 8.5.13 after the typing retrofit and `elseif` lowering. Checks include the WordPress reference IR digest, parser acceptance and rejection, linking, flow, invalid IR, weak coercible calls/returns/native arguments, strict rejection, and chained conditional joins. |
-| Scalar typing mode | On PHP 8.3.6 and 8.5.13, `tests/runtime/execute.php` passed weak argument, return, bool/string, cross-file, typed-property, bad-coercion, and native argument coercion checks. The distributed weak artifact fixture in `tests/artifacts` also passed. PHP 8.0, 8.1, 8.2, and 8.4 could not be run because those interpreters are absent from the host. |
+| Compiler and IR | `php tests/compiler/run.php` passed 160 checks on 64-bit PHP 8.3.6 and 8.5.13. The tests cover source-mode validation, coercion across protected calls and returns, strict type rejection, and rejected conversions for untyped WordPress arguments. |
+| Scalar typing mode | The runtime suite on PHP 8.3.6 and 8.5.13 compares protected scalar calls, return values and numeric-string boundaries with PHP. Signed WordPress 7.1.5 tests confirm that an approved string action argument reaches native hooks unchanged. The other four PHP minor versions were unavailable locally. |
 | Native semantic fixtures | `php tests/compatibility/native.php` passed on 64-bit PHP 8.0.30, 8.1.34, 8.2.36, 8.3.6, 8.4.28, and 8.5.13. |
 | WordPress native reference | `php tests/integration-wordpress/reference-poc.php /var/www/html/wordpress` passed on the same six PHP builds against the local WordPress 7.1.4 tree. An approved upstream archive and digest are still needed for reproducible WordPress CI evidence. |
 | Phase 2 generator and disassembler | `php tests/bytecode/compiler.php` passed on 64-bit PHP 8.2.36, 8.3.6, 8.4.28, and 8.5.13. Checks cover deterministic bytes, descriptors, label patching, binary strings, private source map round trip, and golden disassembly. |

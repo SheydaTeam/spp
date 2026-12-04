@@ -580,18 +580,16 @@ final class Analyzer
         $shape = $capability->callbackShape();
         if ($shape === null) {
             $value = $this->passive($routine, $scope, $argument, 'native-import');
-            $this->require($routine->file, $argument, $value->type === ValueType::String
-                || ($routine->file->typingMode->isWeak() && Typing::coercible($value->type, ValueType::String)),
-                'native-import', 'Dispatch one value convertible to a string.');
+            $this->require($routine->file, $argument, $value->type === ValueType::String,
+                'type', 'Dispatch a string. WordPress forwards the payload without scalar coercion.');
         } else {
             $callback = $this->callback($routine, $scope, $argument);
             $this->require($routine->file, $argument, $callback->shape === $shape,
                 'callback', 'Select a callback with the signature required by the hook.');
             $priority = $expr->args[2]->value;
             $priorityValue = $this->passive($routine, $scope, $priority, 'native-import');
-            $this->require($routine->file, $priority, $priorityValue->type === ValueType::Int
-                || ($routine->file->typingMode->isWeak() && Typing::coercible($priorityValue->type, ValueType::Int)),
-                'native-import', 'Provide a hook priority convertible to an integer.');
+            $this->require($routine->file, $priority, $priorityValue->type === ValueType::Int,
+                'type', 'Provide an integer priority. WordPress does not bind the priority as a typed parameter.');
             if (isset($expr->args[3])) {
                 $accepted = $expr->args[3]->value;
                 $value = $this->passive($routine, $scope, $accepted, 'callback');

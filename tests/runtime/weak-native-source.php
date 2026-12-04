@@ -2,7 +2,7 @@
 
 namespace Spp\Fixture\WeakNative;
 
-function dispatch(): void
+function dispatch(string $value): void
 {
-    \do_action('spp_poc_labels_refreshed', 7);
+    \do_action('spp_poc_labels_refreshed', $value);
 }

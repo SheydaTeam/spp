@@ -38,6 +38,7 @@ The Runtime must not assume that protected source files use `declare(strict_type
 - The absence of the declaration represents PHP's default weak scalar typing mode.
 - The package/module execution context must retain the source unit's typing mode and, critically, the effective mode of each call site. SPB 1.0 realizes this as bit 2 of each function descriptor: a call inherits the enclosing function's recorded mode.
 - VM-to-VM and VM-to-native calls must apply the caller's effective scalar typing mode in accordance with PHP semantics.
+- The current WordPress imports accept the exact types in their capability definitions. WordPress declares these parameters without scalar types, so the bridge forwards the approved arguments unchanged.
 - The callee's own source-file declaration must not silently determine the caller's argument coercion behavior.
 - Runtime/bootstrap code's own `strict_types` declaration, if any, must not change the semantics of protected user code.
 - Unsupported boundary cases must fail explicitly before an incorrect result is returned; they must not be silently coerced under a different mode.
@@ -96,14 +97,12 @@ Runtime initialization must be idempotent within a PHP request.
 
 ## 5. Package verification pipeline
 
-Required order: 1. Read bounded header. 2. Validate magic, format
-version, header length, and flags. 3. Validate section directory bounds
-and section count. 4. Validate product/runtime/PHP compatibility
-metadata. 5. Calculate section digests. 6. Verify Ed25519 signature over
-the canonical representation. 7. Validate section structure, symbol
-indexes, instruction boundaries, and branch targets. 8. Decrypt sections
-only if encryption is enabled and the approved key strategy is
-available. 9. Create execution context and run the selected entry point.
+1. Read a bounded snapshot and validate the canonical header and section directory.
+2. Select the trusted public key, verify section digests, and verify the Ed25519 signature.
+3. Check the authenticated product identity, manifest mirrors, and Runtime and PHP compatibility ranges.
+4. Verify bytecode and native import policy before creating an execution context.
+
+SPB 1.0 stores plaintext bytecode. [Approved reader order](architecture/ADR/ADR-001-spb-container.md#reader-order)
 
 Never execute partially verified bytecode. Never trust unverified
 metadata to allocate unbounded memory or choose arbitrary files.
