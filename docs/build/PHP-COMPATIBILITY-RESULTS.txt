@@ -1,0 +1,139 @@
+Phase 6 protected artifact compatibility evidence
+Source revision: 203706b6fd7ee7784356de38dc18124fb176f78e
+Environment: 64-bit Linux x86-64 CLI
+Hosted Actions query: HTTP 404; hosted result unavailable.
+Canonical deployment inventory: 169 files
+SHA-256 of DEPLOYMENT-SHA256SUMS: d1fe73203dffc8e9a2d54612c7da6908538d9a419b78c53a0d3d6d571ade168a
+
+SPP_TEST_PHP=php8.2 bash tests/artifacts/matrix.sh build <build-fixture-directory>
+PHP 8.2.36, 64-bit, cli
+PASS: 128 Phase 1 compiler checks on PHP 8.2.36 with PHP-Parser v5.10.0
+PASS: 128 generated source round trips and 128 incomplete source units on PHP 8.2.36
+PASS: deterministic generation, section descriptors, source map, and golden disassembly on PHP 8.2.36
+PASS: deterministic signed package, rotation, authenticated malformed sections, and atomic publication on PHP 8.2.36
+Built signed VM fixtures on PHP 8.2.36
+PASS: Phase 6 build API, CLI, signing, atomic publication and product selection on PHP 8.2.36
+PASS: audited 37 deployed runtime files and 3 allowlisted product files
+PASS: generated artifact sets, loader mappings, headers, deterministic bundle and rejection tests on PHP 8.2.36
+
+SPP_TEST_PHP=php8.3 bash tests/artifacts/matrix.sh build <build-fixture-directory>
+PHP 8.3.6, 64-bit, cli
+PASS: 128 Phase 1 compiler checks on PHP 8.3.6 with PHP-Parser v5.10.0
+PASS: 128 generated source round trips and 128 incomplete source units on PHP 8.3.6
+PASS: deterministic generation, section descriptors, source map, and golden disassembly on PHP 8.3.6
+PASS: deterministic signed package, rotation, authenticated malformed sections, and atomic publication on PHP 8.3.6
+Built signed VM fixtures on PHP 8.3.6
+PASS: Phase 6 build API, CLI, signing, atomic publication and product selection on PHP 8.3.6
+PASS: audited 37 deployed runtime files and 3 allowlisted product files
+PASS: generated artifact sets, loader mappings, headers, deterministic bundle and rejection tests on PHP 8.3.6
+
+SPP_TEST_PHP=php8.4 bash tests/artifacts/matrix.sh build <build-fixture-directory>
+PHP 8.4.28, 64-bit, cli
+PASS: 128 Phase 1 compiler checks on PHP 8.4.28 with PHP-Parser v5.10.0
+PASS: 128 generated source round trips and 128 incomplete source units on PHP 8.4.28
+PASS: deterministic generation, section descriptors, source map, and golden disassembly on PHP 8.4.28
+PASS: deterministic signed package, rotation, authenticated malformed sections, and atomic publication on PHP 8.4.28
+Built signed VM fixtures on PHP 8.4.28
+PASS: Phase 6 build API, CLI, signing, atomic publication and product selection on PHP 8.4.28
+PASS: audited 37 deployed runtime files and 3 allowlisted product files
+PASS: generated artifact sets, loader mappings, headers, deterministic bundle and rejection tests on PHP 8.4.28
+
+SPP_TEST_PHP=php8.5 bash tests/artifacts/matrix.sh build <build-fixture-directory>
+PHP 8.5.13, 64-bit, cli
+PASS: 128 Phase 1 compiler checks on PHP 8.5.13 with PHP-Parser v5.10.0
+PASS: 128 generated source round trips and 128 incomplete source units on PHP 8.5.13
+PASS: deterministic generation, section descriptors, source map, and golden disassembly on PHP 8.5.13
+PASS: deterministic signed package, rotation, authenticated malformed sections, and atomic publication on PHP 8.5.13
+Built signed VM fixtures on PHP 8.5.13
+PASS: Phase 6 build API, CLI, signing, atomic publication and product selection on PHP 8.5.13
+PASS: audited 37 deployed runtime files and 3 allowlisted product files
+PASS: generated artifact sets, loader mappings, headers, deterministic bundle and rejection tests on PHP 8.5.13
+
+Deployment file and SHA-256 inventory comparison
+PASS: PHP 8.2 and PHP 8.5 deployment files are byte-identical
+PASS: PHP 8.3 and PHP 8.5 deployment files are byte-identical
+PASS: PHP 8.4 and PHP 8.5 deployment files are byte-identical
+
+SPP_TEST_PHP=php8.0 bash tests/artifacts/matrix.sh runtime <copy-of-php8.5-fixture>
+PHP 8.0.30, 64-bit, cli
+PASS: deployed bootstrap and bundled PHP syntax
+PASS: native Phase 1 semantics on PHP 8.0.30 (64-bit)
+PASS: all 24 opcode codecs, verifier limits, and malformed fixtures on PHP 8.0.30 (3 generated artifacts)
+PASS: 192 numeric round trips and short reads, 405 module section truncations, and keyring snapshot on PHP 8.0.30
+PASS: RFC 8032 vectors, golden SPB, 1424 malformed or tampered inputs on PHP 8.0.30 with native verification functions disabled
+PASS: all 24 VM opcodes, differential semantics, signed controlled PoC, and runtime limits on PHP 8.0.30
+PASS: isolated runtime fails closed without its provider on PHP 8.0.30
+PASS: Phase 6 verified release and runtime consumption on PHP 8.0.30
+WordPress qualification requires an explicit dependency tree.
+PASS: isolated generated bootstraps, pure-PHP verification, execution and failure cases on PHP 8.0.30
+PASS: verified deployment digest inventory before and after execution
+
+SPP_TEST_PHP=php8.1 bash tests/artifacts/matrix.sh runtime <copy-of-php8.5-fixture>
+PHP 8.1.34, 64-bit, cli
+PASS: deployed bootstrap and bundled PHP syntax
+PASS: native Phase 1 semantics on PHP 8.1.34 (64-bit)
+PASS: all 24 opcode codecs, verifier limits, and malformed fixtures on PHP 8.1.34 (3 generated artifacts)
+PASS: 192 numeric round trips and short reads, 405 module section truncations, and keyring snapshot on PHP 8.1.34
+PASS: RFC 8032 vectors, golden SPB, 1424 malformed or tampered inputs on PHP 8.1.34 with native verification functions disabled
+PASS: all 24 VM opcodes, differential semantics, signed controlled PoC, and runtime limits on PHP 8.1.34
+PASS: isolated runtime fails closed without its provider on PHP 8.1.34
+PASS: Phase 6 verified release and runtime consumption on PHP 8.1.34
+WordPress qualification requires an explicit dependency tree.
+PASS: isolated generated bootstraps, pure-PHP verification, execution and failure cases on PHP 8.1.34
+PASS: verified deployment digest inventory before and after execution
+
+SPP_TEST_PHP=php8.2 bash tests/artifacts/matrix.sh runtime <copy-of-php8.5-fixture>
+PHP 8.2.36, 64-bit, cli
+PASS: deployed bootstrap and bundled PHP syntax
+PASS: native Phase 1 semantics on PHP 8.2.36 (64-bit)
+PASS: all 24 opcode codecs, verifier limits, and malformed fixtures on PHP 8.2.36 (3 generated artifacts)
+PASS: 192 numeric round trips and short reads, 405 module section truncations, and keyring snapshot on PHP 8.2.36
+PASS: RFC 8032 vectors, golden SPB, 1424 malformed or tampered inputs on PHP 8.2.36 with native verification functions disabled
+PASS: all 24 VM opcodes, differential semantics, signed controlled PoC, and runtime limits on PHP 8.2.36
+PASS: isolated runtime fails closed without its provider on PHP 8.2.36
+PASS: Phase 6 verified release and runtime consumption on PHP 8.2.36
+WordPress qualification requires an explicit dependency tree.
+PASS: isolated generated bootstraps, pure-PHP verification, execution and failure cases on PHP 8.2.36
+PASS: verified deployment digest inventory before and after execution
+
+SPP_TEST_PHP=php8.3 bash tests/artifacts/matrix.sh runtime <copy-of-php8.5-fixture>
+PHP 8.3.6, 64-bit, cli
+PASS: deployed bootstrap and bundled PHP syntax
+PASS: native Phase 1 semantics on PHP 8.3.6 (64-bit)
+PASS: all 24 opcode codecs, verifier limits, and malformed fixtures on PHP 8.3.6 (3 generated artifacts)
+PASS: 192 numeric round trips and short reads, 405 module section truncations, and keyring snapshot on PHP 8.3.6
+PASS: RFC 8032 vectors, golden SPB, 1424 malformed or tampered inputs on PHP 8.3.6 with native verification functions disabled
+PASS: all 24 VM opcodes, differential semantics, signed controlled PoC, and runtime limits on PHP 8.3.6
+PASS: isolated runtime fails closed without its provider on PHP 8.3.6
+PASS: Phase 6 verified release and runtime consumption on PHP 8.3.6
+WordPress qualification requires an explicit dependency tree.
+PASS: isolated generated bootstraps, pure-PHP verification, execution and failure cases on PHP 8.3.6
+PASS: verified deployment digest inventory before and after execution
+
+SPP_TEST_PHP=php8.4 bash tests/artifacts/matrix.sh runtime <copy-of-php8.5-fixture>
+PHP 8.4.28, 64-bit, cli
+PASS: deployed bootstrap and bundled PHP syntax
+PASS: native Phase 1 semantics on PHP 8.4.28 (64-bit)
+PASS: all 24 opcode codecs, verifier limits, and malformed fixtures on PHP 8.4.28 (3 generated artifacts)
+PASS: 192 numeric round trips and short reads, 405 module section truncations, and keyring snapshot on PHP 8.4.28
+PASS: RFC 8032 vectors, golden SPB, 1424 malformed or tampered inputs on PHP 8.4.28 with native verification functions disabled
+PASS: all 24 VM opcodes, differential semantics, signed controlled PoC, and runtime limits on PHP 8.4.28
+PASS: isolated runtime fails closed without its provider on PHP 8.4.28
+PASS: Phase 6 verified release and runtime consumption on PHP 8.4.28
+WordPress qualification requires an explicit dependency tree.
+PASS: isolated generated bootstraps, pure-PHP verification, execution and failure cases on PHP 8.4.28
+PASS: verified deployment digest inventory before and after execution
+
+SPP_TEST_PHP=php8.5 bash tests/artifacts/matrix.sh runtime <copy-of-php8.5-fixture>
+PHP 8.5.13, 64-bit, cli
+PASS: deployed bootstrap and bundled PHP syntax
+PASS: native Phase 1 semantics on PHP 8.5.13 (64-bit)
+PASS: all 24 opcode codecs, verifier limits, and malformed fixtures on PHP 8.5.13 (3 generated artifacts)
+PASS: 192 numeric round trips and short reads, 405 module section truncations, and keyring snapshot on PHP 8.5.13
+PASS: RFC 8032 vectors, golden SPB, 1424 malformed or tampered inputs on PHP 8.5.13 with native verification functions disabled
+PASS: all 24 VM opcodes, differential semantics, signed controlled PoC, and runtime limits on PHP 8.5.13
+PASS: isolated runtime fails closed without its provider on PHP 8.5.13
+PASS: Phase 6 verified release and runtime consumption on PHP 8.5.13
+WordPress qualification requires an explicit dependency tree.
+PASS: isolated generated bootstraps, pure-PHP verification, execution and failure cases on PHP 8.5.13
+PASS: verified deployment digest inventory before and after execution

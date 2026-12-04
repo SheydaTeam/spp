@@ -22,11 +22,12 @@ jobs:
           tools: composer:v2
           coverage: none
       - run: composer --working-dir=Libs install --no-interaction --prefer-dist --no-progress
-      - run: php tests/artifacts/build.php "$RUNNER_TEMP/spp-artifacts"
-      - run: |
-          cd "$RUNNER_TEMP/spp-artifacts"
-          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
-        if: ${{ matrix.php == '8.5' }}
+      - run: bash tests/artifacts/matrix.sh build "$RUNNER_TEMP/spp-artifacts"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spp-artifact-digests-${{ matrix.php }}
+          path: ${{ runner.temp }}/spp-artifacts/DEPLOYMENT-SHA256SUMS
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: ${{ matrix.php == '8.5' }}
         with:
@@ -34,8 +35,25 @@ jobs:
           path: ${{ runner.temp }}/spp-artifacts/
           if-no-files-found: error
 
-  runtime:
+  reproducibility:
     needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: spp-artifact-digests-*
+          path: ${{ runner.temp }}/spp-artifact-digests
+      - run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/spp-artifact-digests"
+          for php in 8.2 8.3 8.4; do
+            diff -u spp-artifact-digests-8.5/DEPLOYMENT-SHA256SUMS "spp-artifact-digests-$php/DEPLOYMENT-SHA256SUMS"
+            printf 'PASS: PHP %s and 8.5 produced matching deployment digests\n' "$php"
+          done
+
+  runtime:
+    needs: [build, reproducibility]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -52,12 +70,4 @@ jobs:
         with:
           name: spp-protected-php-fixtures
           path: ${{ runner.temp }}/spp-artifacts
-      - run: |
-          set -euo pipefail
-          fixture="$RUNNER_TEMP/spp-artifacts"
-          (cd "$fixture" && sha256sum --quiet -c SHA256SUMS)
-          while IFS= read -r -d '' file; do
-            php -n -l "$file"
-          done < <(find "$fixture" -type f -iname '*.php' -print0)
-          disabled=$(php -n -r 'echo implode(",", array_merge(get_extension_funcs("sodium") ?: [], get_extension_funcs("openssl") ?: []));')
-          SPP_TEST_NO_NATIVE=1 php -n -d "disable_functions=$disabled" -d ffi.enable=0 tests/artifacts/runtime.php "$fixture"
+      - run: bash tests/artifacts/matrix.sh runtime "$RUNNER_TEMP/spp-artifacts"
