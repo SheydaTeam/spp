@@ -28,8 +28,6 @@ implementations must not guess.
 
 ## 3. SPB outer container
 
-The approved SPB 1.0 wire contract is [ADR 001](architecture/ADR/ADR-001-spb-container.md#container-profile). It stores the signature in the final `SIGN` section. The table below describes the conceptual fields.
-
 Conceptual header fields:
 
   -----------------------------------------------------------------------
@@ -65,8 +63,8 @@ Conceptual header fields:
   Signing key ID          length-prefixed UTF-8   Selects trusted public
                                                   key
 
-  Signature envelope      Final SIGN section      Ed25519 signature over
-                                                  the canonical header
+  Signature               Ed25519 signature bytes Covers canonical
+                                                  package representation
   -----------------------------------------------------------------------
 
 All integers use network byte order (big-endian). Lengths and offsets
@@ -99,6 +97,16 @@ section types cause rejection. Unknown optional sections may be skipped
 only when allowed by the format version.
 
 Package paths must never be used for arbitrary filesystem writes.
+
+## PHP scalar typing mode
+
+The bytecode representation must preserve PHP scalar typing semantics without requiring a strict-types declaration.
+
+- Every compiled source unit has an explicit typing-mode value in its module metadata: `weak` when no `declare(strict_types=1)` is present, and `strict` when it is present.
+- The compiler records the effective call-site mode on call instructions or in an equivalent unambiguous execution-context field. A callee's source-unit mode must not overwrite the caller's call-site mode.
+- The VM and Native Bridge must use this recorded mode when invoking typed PHP functions/methods and when enforcing supported scalar return behavior.
+- A missing declaration means `weak`; it is not an error and must not be normalized to `strict`.
+- The exact binary encoding for the mode must be frozen with the relevant format/IR ADR before release. Do not silently change an already frozen SPB field layout.
 
 ## 5. Package metadata
 
@@ -170,8 +178,6 @@ IR must preserve required source locations and semantic metadata. It
 must not depend on PHP source text being present at runtime.
 
 ## 9. Initial instruction set
-
-The approved executable Phase 2 profile is defined by [ADR 004](architecture/ADR/ADR-004-bytecode-and-validation.md). Its numeric table and descriptor layouts govern encoding and verification for profile 1.0. The conceptual inventory below describes the broader design.
 
 Opcode names are conceptual. Numeric opcode allocation and operand
 encoding must be centralized and versioned.

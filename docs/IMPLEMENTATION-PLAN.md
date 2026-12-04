@@ -104,6 +104,18 @@ keep payload encryption out of MVP.
 -   Add differential tests where equivalent native PHP and VM execution
     results can be compared.
 
+### Required scalar typing semantics
+
+`declare(strict_types=1)` is optional. Files without it must compile using PHP's default weak scalar typing; files with it must preserve strict call-site behavior.
+
+- Never require or auto-insert `declare(strict_types=1)`.
+- Phase 1 must identify the typing mode of each source unit and add native-PHP differential fixtures for weak and strict behavior.
+- Phase 2 must carry typing mode through IR and call instructions.
+- Phase 3 must serialize the required per-module/call-site typing metadata in SPB without ambiguity.
+- Phases 4–6 must preserve the mode across VM execution, Native Bridge calls, callbacks, and generated artifacts.
+- Phase 7 must include weak/strict cross-file and native-boundary regression tests on PHP 8.0–8.5.
+- If a specific typing case is not implemented faithfully, reject only that case with a dedicated diagnostic. Do not reject a file merely because it lacks a `declare` statement, and do not emit `SPP_C_DECLARATION` for that reason.
+
 ### Initial feature scope
 
 -   namespace and imports;
@@ -313,7 +325,9 @@ implementation agent:
 > considerations for PHP 8.0--8.5; 5. security and performance risks; 6.
 > acceptance criteria.
 >
-> Never claim a feature is supported until tests demonstrate its
+> `declare(strict_types=1)` is optional. Absence of the declaration means PHP weak scalar typing and must not block compilation. Never inject the declaration. Preserve strict/weak call-site semantics across source units, VM calls, and Native Bridge calls; add differential tests. A typing case that cannot be preserved must receive a precise unsupported-semantics diagnostic, not a generic declaration/linking error.
+
+Never claim a feature is supported until tests demonstrate its
 > behavior on all declared PHP versions.
 
 ## 14. Explicit exclusions checklist

@@ -31,6 +31,18 @@ administrator from patching or instrumenting the runtime.
     capability, verification must fail clearly rather than silently
     downgrade.
 
+## Scalar typing compatibility
+
+The Runtime must not assume that protected source files use `declare(strict_types=1)`.
+
+- The absence of the declaration represents PHP's default weak scalar typing mode.
+- The package/module execution context must retain the source unit's typing mode and, critically, the effective mode of each call site.
+- VM-to-VM and VM-to-native calls must apply the caller's effective scalar typing mode in accordance with PHP semantics.
+- The callee's own source-file declaration must not silently determine the caller's argument coercion behavior.
+- Runtime/bootstrap code's own `strict_types` declaration, if any, must not change the semantics of protected user code.
+- Unsupported boundary cases must fail explicitly before an incorrect result is returned; they must not be silently coerced under a different mode.
+- Runtime tests must compare weak and strict scalar parameter/return behavior against native PHP on PHP 8.0–8.5.
+
 ## 3. Runtime package structure
 
 Suggested shipped structure:
@@ -84,17 +96,14 @@ Runtime initialization must be idempotent within a PHP request.
 
 ## 5. Package verification pipeline
 
-1. Obtain a bounded snapshot. Validate the magic, format version,
-   canonical header, flags, and directory bounds.
-2. Look up the key ID in the trusted product keyring. Verify the stored
-   SHA-256 digests and the Ed25519 signature over the canonical header.
-3. Compare the authenticated product ID, validate the signed manifest
-   and its mirror fields, then check the PHP and runtime ranges.
-4. Validate all bytecode sections and native imports against trusted
-   policy. Return the verified package only after these checks succeed.
-5. In the VM phase, create the execution context and run the selected entry point.
-
-SPB 1.0 stores plaintext bytecode. [Approved reader order](architecture/ADR/ADR-001-spb-container.md#reader-order)
+Required order: 1. Read bounded header. 2. Validate magic, format
+version, header length, and flags. 3. Validate section directory bounds
+and section count. 4. Validate product/runtime/PHP compatibility
+metadata. 5. Calculate section digests. 6. Verify Ed25519 signature over
+the canonical representation. 7. Validate section structure, symbol
+indexes, instruction boundaries, and branch targets. 8. Decrypt sections
+only if encryption is enabled and the approved key strategy is
+available. 9. Create execution context and run the selected entry point.
 
 Never execute partially verified bytecode. Never trust unverified
 metadata to allocate unbounded memory or choose arbitrary files.
