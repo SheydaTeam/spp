@@ -151,6 +151,22 @@ final class Analyzer
                         'property', 'Reduce the number of declared properties.', DiagnosticCode::Limit);
                     $class->properties[$name] = new PropertyInfo($property, $name, $type);
                 }
+            } elseif ($member instanceof Stmt\ClassConst) {
+                foreach ($member->consts as $constant) {
+                    $name = $constant->name->toString();
+                    $this->require($file, $constant->name, SymbolName::isIdentifier($name)
+                        && strtolower($name) !== 'class' && !isset($class->constants[$name]), 'class-constant',
+                        'Declare a unique, valid class constant name.', DiagnosticCode::Declaration);
+                    $value = $constant->value;
+                    $this->require($file, $value, $value instanceof Scalar\Int_ || $value instanceof Scalar\String_
+                        || ($value instanceof Expr\UnaryMinus && $value->expr instanceof Scalar\Int_), 'class-constant',
+                        'Initialize the class constant with an integer or string literal.');
+                    if ($value instanceof Scalar\String_) {
+                        $this->require($file, $value, strlen($value->value) <= self::MAX_STRING, 'class-constant',
+                            'Reduce the size of the class constant.', DiagnosticCode::Limit);
+                    }
+                    $class->constants[$name] = $value instanceof Expr\UnaryMinus ? -$value->expr->value : $value->value;
+                }
             } elseif ($member instanceof Stmt\ClassMethod) {
                 $name = $member->name->toString();
                 $key = strtolower($name);
@@ -276,13 +292,13 @@ final class Analyzer
                 $scope = $this->statements($routine, $statement->stmts, $scope);
             } elseif ($statement instanceof Stmt\If_) {
                 $condition = $this->expression($routine, $scope, $statement->cond);
-                $this->require($routine->file, $statement->cond, $condition->value->type === ValueType::Bool,
-                    'flow', 'An if condition must have a proven boolean type.');
+                $this->require($routine->file, $statement->cond, $condition->value->type->isClosed(),
+                    'flow', 'An if condition must have a closed PHP value.');
                 $branches = [$this->statements($routine, $statement->stmts, clone $scope)];
                 foreach ($statement->elseifs as $elseif) {
                     $condition = $this->expression($routine, clone $scope, $elseif->cond);
-                    $this->require($routine->file, $elseif->cond, $condition->value->type === ValueType::Bool,
-                        'flow', 'An elseif condition must have a proven boolean type.');
+                    $this->require($routine->file, $elseif->cond, $condition->value->type->isClosed(),
+                        'flow', 'An elseif condition must have a closed PHP value.');
                     $branches[] = $this->statements($routine, $elseif->stmts, clone $scope);
                 }
                 $branches[] = $this->statements($routine, $statement->else?->stmts ?? [], clone $scope);
@@ -372,8 +388,10 @@ final class Analyzer
             $expr instanceof Scalar\Int_ => new ExpressionInfo(Value::integer($expr->value)),
             $expr instanceof Scalar\String_ => $this->string($routine, $expr),
             $expr instanceof Expr\ConstFetch => $this->keyword($routine, $expr),
+            $expr instanceof Expr\ClassConstFetch => $this->classConstant($routine, $expr),
             $expr instanceof Expr\UnaryMinus => new ExpressionInfo(Value::integer(-$expr->expr->value)),
             $expr instanceof Expr\BooleanNot => $this->booleanNot($routine, $scope, $expr),
+            $expr instanceof Expr\Ternary => $this->ternary($routine, $scope, $expr),
             $expr instanceof Expr\Variable => $this->local($routine, $scope, $expr),
             $expr instanceof Expr\BinaryOp => $this->binary($routine, $scope, $expr),
             $expr instanceof Expr\Array_ => $this->listValue($routine, $scope, $expr),
@@ -402,6 +420,29 @@ final class Analyzer
         return new ExpressionInfo(new Value($name === 'null' ? ValueType::Null : ValueType::Bool));
     }
 
+    private function classConstant(RoutineInfo $routine, Expr\ClassConstFetch $expr): ExpressionInfo
+    {
+        $name = $expr->name->toString();
+        $className = $expr->class->toString();
+        $class = match (strtolower($className)) {
+            'self' => $routine->owner?->symbol,
+            'parent', 'static' => null,
+            default => ($expr->class->getAttribute('resolvedName') ?? $expr->class)->toString(),
+        };
+        $this->require($routine->file, $expr->class, $class !== null, 'class-constant',
+            'Use a statically resolved class or self inside a class.');
+        if (strtolower($name) === 'class') {
+            $this->require($routine->file, $expr, SymbolName::isQualified($class), 'class-constant',
+                'Use a qualified ASCII class name.');
+            return new ExpressionInfo(new Value(ValueType::String), constant: $class);
+        }
+        $literal = $this->classes[strtolower($class)]->constants[$name] ?? null;
+        $this->require($routine->file, $expr, $literal !== null, 'class-constant',
+            'Read a case-sensitive literal constant declared by a selected class.');
+        return new ExpressionInfo(is_int($literal) ? Value::integer($literal) : new Value(ValueType::String),
+            constant: $literal);
+    }
+
     private function local(RoutineInfo $routine, Scope $scope, Expr\Variable $expr): ExpressionInfo
     {
         $name = $expr->name;
@@ -414,6 +455,16 @@ final class Analyzer
 
     private function binary(RoutineInfo $routine, Scope $scope, Expr\BinaryOp $expr): ExpressionInfo
     {
+        if ($expr instanceof Expr\BinaryOp\BooleanAnd || $expr instanceof Expr\BinaryOp\BooleanOr
+            || $expr instanceof Expr\BinaryOp\LogicalAnd || $expr instanceof Expr\BinaryOp\LogicalOr) {
+            $left = $this->expression($routine, $scope, $expr->left);
+            $right = $this->expression($routine, $scope, $expr->right);
+            $this->require($routine->file, $expr->left, $left->value->type->isClosed(),
+                'operator', 'The left operand of a short-circuit operator must have a closed PHP value.');
+            $this->require($routine->file, $expr->right, $right->value->type->isClosed(),
+                'operator', 'The right operand of a short-circuit operator must have a closed PHP value.');
+            return new ExpressionInfo(new Value(ValueType::Bool), effectful: $left->effectful || $right->effectful);
+        }
         $left = $this->passive($routine, $scope, $expr->left, 'operator');
         $right = $this->passive($routine, $scope, $expr->right, 'operator');
         $operator = $expr instanceof Expr\BinaryOp\NotIdentical ? Operator::Identical : Operator::from($expr->getOperatorSigil());
@@ -429,9 +480,24 @@ final class Analyzer
     private function booleanNot(RoutineInfo $routine, Scope $scope, Expr\BooleanNot $expr): ExpressionInfo
     {
         $operand = $this->expression($routine, $scope, $expr->expr);
-        $this->require($routine->file, $expr->expr, $operand->value->type === ValueType::Bool,
-            'operator', 'Negate a proven boolean.');
+        $this->require($routine->file, $expr->expr, $operand->value->type->isClosed(),
+            'operator', 'Negate a closed PHP value.');
         return new ExpressionInfo(new Value(ValueType::Bool), effectful: $operand->effectful);
+    }
+
+    private function ternary(RoutineInfo $routine, Scope $scope, Expr\Ternary $expr): ExpressionInfo
+    {
+        $condition = $this->expression($routine, $scope, $expr->cond);
+        $this->require($routine->file, $expr->cond, $condition->value->type->isClosed(),
+            'operator', 'A ternary condition must have a closed PHP value.');
+        $whenTrue = $expr->if === null ? $condition
+            : $this->expression($routine, $scope, $expr->if);
+        $whenFalse = $this->expression($routine, $scope, $expr->else);
+        $remaining = 4096;
+        $value = $whenTrue->value->join($whenFalse->value, $remaining);
+        $this->require($routine->file, $expr, $value !== null && $value->type->isClosed(),
+            'operator', 'Both ternary arms must produce the same closed type.');
+        return new ExpressionInfo($value, effectful: $condition->effectful || $whenTrue->effectful || $whenFalse->effectful);
     }
 
     private function listValue(RoutineInfo $routine, Scope $scope, Expr\Array_ $expr): ExpressionInfo
@@ -535,7 +601,7 @@ final class Analyzer
         $class = $this->classes[$key] ?? null;
         $this->require($routine->file, $expr, $class !== null || str_contains($key, '\\') || !str_starts_with($key, 'reflection'),
             'reflection', 'Reflection is outside protected source.');
-        $this->require($routine->file, $expr, $class !== null, 'class', 'Construct a selected final class.');
+        $this->require($routine->file, $expr, $class !== null, 'class', 'Construct a selected concrete class.');
         $this->protectedCall($routine, $scope, $expr, $class->methods['__construct']);
         return new ExpressionInfo(new Value(ValueType::Object, class: $class->symbol), true, $class->symbol);
     }
@@ -574,8 +640,11 @@ final class Analyzer
             'native-import', 'Pass the explicit arguments for this native capability.');
         $hook = $expr->args[0]->value;
         $this->require($routine->file, $hook, $hook instanceof Scalar\String_ && $this->policy->permitsHook($capability, $hook->value),
-            'native-import', 'Use a literal hook name authorized for this capability.');
+            'native-import', 'Use a literal name authorized for this capability.');
         $this->expression($routine, $scope, $hook);
+        if ($capability === NativeCapability::DeleteTransient) {
+            return new ExpressionInfo(new Value($capability->returnType()), true, $capability);
+        }
         $argument = $expr->args[1]->value;
         $shape = $capability->callbackShape();
         if ($shape === null) {

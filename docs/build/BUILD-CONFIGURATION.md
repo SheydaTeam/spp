@@ -9,7 +9,7 @@
 | `target` | `spb-1.0`, the default. |
 | `phpMin`, `phpMax` | Default to `8.0.0` and `8.5.65535`. Ranges cover whole supported minors, starting at patch 0 and ending at patch 65535. |
 | `runtimeMin`, `runtimeMax` | Default to `1.0.0`. The range must include the runtime used by the build validator. |
-| `hooks` | Optional map of approved WordPress capability names to lists of permitted literal hook names. |
+| `hooks` | Optional map of approved WordPress capability names to lists of permitted literal names. Supply hook names for hook capabilities and transient names for `delete_transient`. |
 | `exceptionMessages` | Optional list of literal messages allowed by the constructor throw contract. |
 
 The default policy denies imports. Policy lists accept up to 64 entries each. Entries are nonempty UTF-8 strings of up to 255 bytes without control characters. The programmatic API accepts public keys through `Keyring`. CLI JSON provides a map from key ID to 64 hexadecimal characters. Release signing credentials arrive through the trusted signer or CLI standard input.

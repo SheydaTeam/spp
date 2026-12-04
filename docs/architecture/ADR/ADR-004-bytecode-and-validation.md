@@ -87,7 +87,7 @@ An instruction starts with a `u8` opcode followed by the operands shown. `u16` o
 | `11` | `PROPERTY_SET u16` | Pop value then instance, check declaring class and type, and store. |
 | `12` | `METHOD_CALL u16, u8` | Pop arguments, then receiver. Call the method at the given function index on a receiver of its declared class. |
 | `13` | `FUNCTION_CALL u16, u8` | Pop arguments and call the given free function by function index. |
-| `14` | `NATIVE_CALL u16, u8` | Pop arguments, apply the rules for the given import index, and push one result, using null for `void`. The verifier checks the required literal hook name and callback shape against product policy. The bridge checks them again at the call site. |
+| `14` | `NATIVE_CALL u16, u8` | Pop arguments, apply the rules for the given import index, and push one result, using null for `void`. The verifier checks the required literal name, such as a hook or transient name, and any callback shape against product policy. The bridge checks them again at the call site. |
 | `15` | `CLOSURE_CREATE u16` | Pop the callee descriptor's declared captures and push a new closure identity using the given function index. |
 | `16` | `METHOD_CALLBACK u16` | Pop the instance and push its callback handle for the given public method function index. |
 | `17` | `RETURN u8` | `0` for void/constructor, with empty stack. `1` for a value return, with exactly one conforming stack value. |

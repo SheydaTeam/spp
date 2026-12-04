@@ -71,7 +71,8 @@ function config(string $path, bool $poc = false, ?string $digest = null): Module
             new ImportPolicy(['do_action' => ['spp_poc_labels_refreshed']], [])),
         'golden.spb' => new ModuleConfig($path, $keys, ['Fixture\run']),
         'dup.spb' => new ModuleConfig($path, $keys, ['Fixture\duplicate']),
-        'core.spb' => new ModuleConfig($path, $keys, [CORE . 'semantics', CORE . 'concat', CORE . 'first', CORE . 'createLabel', CORE . 'callWeak',
+        'core.spb' => new ModuleConfig($path, $keys, [CORE . 'semantics', CORE . 'concat', CORE . 'first', CORE . 'createLabel', CORE . 'callWeak', CORE . 'shortCircuit', CORE . 'ternary',
+            CORE . 'classConstants', CORE . 'truthiness',
             WEAK . 'coerceArg', WEAK . 'coerceReturn', WEAK . 'coerceBool', WEAK . 'coerceBoolReturn',
             WEAK . 'coerceText', WEAK . 'coerceTextReturn', WEAK . 'crossFile', WEAK . 'badInt', WEAK . 'bindInt', WEAK . 'returnInt'],
             [CORE . 'LocalLabel' => ['printLabel', 'replace'], WEAK . 'WeakLabel' => ['value']], null, $digest, true),
@@ -132,12 +133,28 @@ try {
         check($runtime->invoke('core', CORE . 'semantics', [$flag]) === \Spp\Fixture\PhaseFour\semantics($flag),
             'Closed lists, strict identity, arithmetic, branches, or null return diverged.');
     }
+    foreach (range(0, 7) as $mask) {
+        $arguments = [(bool) ($mask & 1), (bool) ($mask & 2), (bool) ($mask & 4)];
+        check($runtime->invoke('core', CORE . 'shortCircuit', $arguments) === \Spp\Fixture\PhaseFour\shortCircuit(...$arguments),
+            'Short-circuit operand evaluation order and trace must match native PHP.');
+    }
+    foreach (range(0, 3) as $mask) {
+        $arguments = [(bool) ($mask & 1), (bool) ($mask & 2)];
+        check($runtime->invoke('core', CORE . 'ternary', $arguments) === \Spp\Fixture\PhaseFour\ternary(...$arguments),
+            'Ternary results and traces of selected arms must match native PHP.');
+    }
+    foreach ([['', 0, false], ['0', 0, false], ['00', 0, false], [' ', -1, false], ["\x00", 1, true], ['text', 0, true]] as $arguments) {
+        check($runtime->invoke('core', CORE . 'truthiness', $arguments) === \Spp\Fixture\PhaseFour\truthiness(...$arguments),
+            'PHP truthiness, branch selection, and operand evaluation traces must match native execution.');
+    }
     check($runtime->invoke('core', CORE . 'concat', ["a\x00", "\xffb"]) === \Spp\Fixture\PhaseFour\concat("a\x00", "\xffb"),
         'Concatenation must preserve binary bytes.');
     check($runtime->invoke('core', CORE . 'first', ['body']) === \Spp\Fixture\PhaseFour\first('body'), 'Nested protected calls differ.');
     check($runtime->invoke('core', strtoupper(CORE . 'first'), ['body']) === 'body', 'ASCII symbol folding differs.');
     check($runtime->invoke('core', CORE . 'createLabel', ['A:', 'B']) === \Spp\Fixture\PhaseFour\createLabel('A:', 'B'),
         'Internal object construction and dispatch differ.');
+    check($runtime->invoke('core', CORE . 'classConstants') === \Spp\Fixture\PhaseFour\classConstants(),
+        'A static class name and a public literal class constant must preserve native values.');
     check($runtime->invoke('one', 'Fixture\run') === null && $runtime->invoke('dup', 'Fixture\duplicate') === true,
         'Bare return or DUP/POP differs.');
     $a = $runtime->construct('core', CORE . 'LocalLabel', ['A:']);

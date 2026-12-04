@@ -74,6 +74,7 @@ enum NativeCapability: string
     case RemoveAction = 'remove_action';
     case DispatchAction = 'do_action';
     case InvalidArgument = 'InvalidArgumentException';
+    case DeleteTransient = 'delete_transient';
 
     public function callbackShape(): ?CallbackShape
     {
@@ -90,14 +91,14 @@ enum NativeCapability: string
             self::AddFilter, self::AddAction => 4,
             self::RemoveFilter, self::RemoveAction => 3,
             self::DispatchAction => 2,
-            self::InvalidArgument => 1,
+            self::InvalidArgument, self::DeleteTransient => 1,
         };
     }
 
     public function returnType(): ValueType
     {
         return match ($this) {
-            self::AddFilter, self::RemoveFilter, self::AddAction, self::RemoveAction => ValueType::Bool,
+            self::AddFilter, self::RemoveFilter, self::AddAction, self::RemoveAction, self::DeleteTransient => ValueType::Bool,
             default => ValueType::Null,
         };
     }
@@ -306,6 +307,35 @@ final readonly class Binary extends Expression
             Operator::Concat => ValueType::String,
             default => ValueType::Int,
         });
+    }
+}
+
+final readonly class ShortCircuit extends Expression
+{
+    public function __construct(SourceRange $location, public Expression $left, public Expression $right, public bool $evaluateRightWhen)
+    {
+        parent::__construct($location, ValueType::Bool);
+    }
+}
+
+final readonly class BooleanNot extends Expression
+{
+    public function __construct(SourceRange $location, public Expression $operand)
+    {
+        parent::__construct($location, ValueType::Bool);
+    }
+}
+
+final readonly class ConditionalValue extends Expression
+{
+    public function __construct(
+        SourceRange $location,
+        ValueType $type,
+        public Expression $condition,
+        public ?Expression $whenTrue,
+        public Expression $whenFalse,
+    ) {
+        parent::__construct($location, $type);
     }
 }
 

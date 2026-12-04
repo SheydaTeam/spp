@@ -208,7 +208,7 @@ final class Validator
             if ($term instanceof Jump) {
                 $targets[] = $term->target;
             } elseif ($term instanceof Branch) {
-                $this->check($this->infer($routine, $state, $term->condition)->type === ValueType::Bool, $term, 'A branch needs a boolean condition.');
+                $this->check($this->infer($routine, $state, $term->condition)->type->isClosed(), $term, 'A branch needs a closed condition value.');
                 $this->check($term->whenTrue !== $term->whenFalse, $term, 'A branch needs two distinct successors.');
                 $targets = [$term->whenTrue, $term->whenFalse];
             } elseif ($term instanceof ReturnValue) {
@@ -263,15 +263,22 @@ final class Validator
         }
     }
 
-    private function infer(Routine $routine, Scope $state, Expression $expr, int $depth = 0): Value
+    private function infer(Routine $routine, Scope $state, Expression $expr, int $depth = 0, bool $passive = false): Value
     {
         $this->checkLocation($routine, $expr);
         $this->check(++$this->work <= 250_000 && $depth <= 128, $expr, 'IR expression work limit exceeded.');
+        $this->check(!$passive || !($expr instanceof FunctionCall || $expr instanceof MethodCall || $expr instanceof NativeCall
+            || $expr instanceof ObjectCreate || $expr instanceof ClosureCreate || $expr instanceof MethodCallback),
+            $expr, 'An effectful expression or callback cannot be nested here.');
         $value = match (true) {
             $expr instanceof Literal => $this->literal($expr),
             $expr instanceof LocalRead => $state->locals[$expr->slot] ?? null,
             $expr instanceof Binary => $this->passive($routine, $state, $expr->left, $depth + 1)
                 ->binary($expr->operator, $this->passive($routine, $state, $expr->right, $depth + 1)),
+            $expr instanceof BooleanNot => $this->infer($routine, $state, $expr->operand, $depth + 1, $passive)->type->isClosed()
+                ? new Value(ValueType::Bool) : null,
+            $expr instanceof ShortCircuit => $this->shortCircuit($routine, $state, $expr, $depth, $passive),
+            $expr instanceof ConditionalValue => $this->conditionalValue($routine, $state, $expr, $depth, $passive),
             $expr instanceof ListValue => Value::closedList($this->arguments($routine, $state, $expr->items, $expr, $depth, 256)),
             $expr instanceof ListRead => $this->listRead($routine, $state, $expr, $depth),
             $expr instanceof PropertyRead => $this->propertyValue($routine, $state, $expr, $depth),
@@ -285,6 +292,27 @@ final class Validator
         return $value;
     }
 
+    private function shortCircuit(Routine $routine, Scope $state, ShortCircuit $expr, int $depth, bool $passive): Value
+    {
+        $left = $this->infer($routine, $state, $expr->left, $depth + 1, $passive);
+        $right = $this->infer($routine, $state, $expr->right, $depth + 1, $passive);
+        $this->check($left->type->isClosed() && $right->type->isClosed(),
+            $expr, 'A short-circuit expression requires two closed operands.');
+        return new Value(ValueType::Bool);
+    }
+
+    private function conditionalValue(Routine $routine, Scope $state, ConditionalValue $expr, int $depth, bool $passive): Value
+    {
+        $condition = $this->infer($routine, $state, $expr->condition, $depth + 1, $passive);
+        $this->check($condition->type->isClosed(), $expr, 'A ternary condition must be a closed PHP value.');
+        $whenTrue = $expr->whenTrue === null ? $condition : $this->infer($routine, $state, $expr->whenTrue, $depth + 1, $passive);
+        $whenFalse = $this->infer($routine, $state, $expr->whenFalse, $depth + 1, $passive);
+        $remaining = 4096;
+        $value = $whenTrue->join($whenFalse, $remaining);
+        $this->check($value !== null && $value->type->isClosed(), $expr, 'Both ternary arms must produce the same closed type.');
+        return $value;
+    }
+
     private function literal(Literal $expr): Value
     {
         $this->check(!is_string($expr->value) || strlen($expr->value) <= 16_384, $expr, 'String literal exceeds the value limit.');
@@ -293,10 +321,7 @@ final class Validator
 
     private function passive(Routine $routine, Scope $state, Expression $expr, int $depth): Value
     {
-        $this->check(!($expr instanceof FunctionCall || $expr instanceof MethodCall || $expr instanceof NativeCall
-            || $expr instanceof ObjectCreate || $expr instanceof ClosureCreate || $expr instanceof MethodCallback),
-            $expr, 'An effectful expression or callback cannot be nested here.');
-        return $this->infer($routine, $state, $expr, $depth);
+        return $this->infer($routine, $state, $expr, $depth, passive: true);
     }
 
     /** @param list<Expression> $arguments @return list<Value> */
@@ -382,8 +407,11 @@ final class Validator
             && count($expr->arguments) === $capability->arity(), $expr, 'Invalid native capability or arity.');
         $hook = $expr->arguments[0];
         $this->check($hook instanceof Literal && is_string($hook->value) && $this->policy->permitsHook($capability, $hook->value),
-            $expr, 'The imported hook needs a policy-enabled literal name.');
+            $expr, 'The import needs a policy-enabled literal name.');
         $this->infer($routine, $state, $hook, $depth + 1);
+        if ($capability === NativeCapability::DeleteTransient) {
+            return new Value($capability->returnType());
+        }
         $arg = $expr->arguments[1];
         $shape = $capability->callbackShape();
         if ($shape === null) {

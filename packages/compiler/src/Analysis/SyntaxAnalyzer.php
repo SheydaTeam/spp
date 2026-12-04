@@ -101,6 +101,11 @@ final class SyntaxAnalyzer
 
     private function checkShape(ParsedSource $file, Node $node, ?Node $parent): ?Diagnostic
     {
+        if ($node instanceof Expr\Ternary && $node->cond instanceof Expr\Ternary
+            && $node->getStartTokenPos() === $node->cond->getStartTokenPos()
+            && ($node->if !== null || $node->cond->if !== null)) {
+            return $this->issue($file, $node, 'operator', 'Parenthesize a nested ternary used as a condition.');
+        }
         $feature = match (true) {
             $parent instanceof Stmt\Namespace_
                 && !$node instanceof Stmt\Function_ && !$node instanceof Stmt\Class_ && !$node instanceof Stmt\Use_
@@ -111,9 +116,15 @@ final class SyntaxAnalyzer
             $node instanceof Stmt\Use_ && !in_array($node->type, [Stmt\Use_::TYPE_NORMAL, Stmt\Use_::TYPE_FUNCTION], true) => 'namespace',
             $node instanceof Stmt\Class_ && $node->name === null => 'anonymous-class',
             $node instanceof Stmt\Class_ && ($node->extends !== null || $node->implements !== []) => 'inheritance',
-            $node instanceof Stmt\Class_ && ($node->flags !== \PhpParser\Modifiers::FINAL || !$parent instanceof Stmt\Namespace_) => 'class',
+            $node instanceof Stmt\Class_ && (($node->flags & ~\PhpParser\Modifiers::FINAL) !== 0
+                || !$parent instanceof Stmt\Namespace_) => 'class',
             $parent instanceof Stmt\Class_ && !$node instanceof Node\Identifier && !$node instanceof Node\Name
-                && !$node instanceof Stmt\Nop && !$node instanceof Stmt\Property && !$node instanceof Stmt\ClassMethod => 'class',
+                && !$node instanceof Stmt\Nop && !$node instanceof Stmt\Property && !$node instanceof Stmt\ClassMethod
+                && !$node instanceof Stmt\ClassConst => 'class',
+            $node instanceof Stmt\ClassConst && (!$parent instanceof Stmt\Class_
+                || ($node->flags & ~\PhpParser\Modifiers::PUBLIC) !== 0 || $node->type !== null) => 'class-constant',
+            $node instanceof Expr\ClassConstFetch
+                && (!$node->class instanceof Node\Name || !$node->name instanceof Node\Identifier) => 'class-constant',
             $node instanceof Stmt\ClassMethod && $node->isStatic() => 'static-member',
             $node instanceof Stmt\ClassMethod && (!$node->isPublic() || $node->stmts === null
                 || ($node->flags & ~\PhpParser\Modifiers::PUBLIC) !== 0) => 'method',

@@ -24,6 +24,8 @@
 
 **Pre-Phase 8 real WordPress PoC · BLOCKED.** Persian Calendar 1.5.2 passed native WordPress lifecycle, admin, frontend and asset checks on PHP 8.0–8.5. The unchanged plugin could not be built under the approved independent compilation profile. All 13 source units were rejected and no protected deployment was produced. [PoC report](poc/WORDPRESS-E2E-POC.md) · [Readiness decision](poc/PHASE-8-READINESS.md)
 
+**HamArz four-file build · BLOCKED.** The full input set still fails before linking. The signed static callback and two-package preload fixtures passed on PHP 8.3.6 and 8.5.13. The full build requires cross-file linking and PHP class publication as well as expanded language support. [Build evidence and blockers](poc/HAMARZ-ENCODING-STATUS.md) · [Proposed ADR](architecture/ADR/ADR-012-hamarz-native-abi.md)
+
 **Phase 8 · Pending.** The real-plugin PoC gate remains blocked. Upload, ZIP assembly, web UI and download presentation belong to Phase 8.
 
 ## Completed Phase 0 tasks

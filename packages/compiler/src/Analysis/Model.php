@@ -23,6 +23,7 @@ final readonly class ExpressionInfo
         public bool $effectful = false,
         public string|NativeCapability|null $target = null,
         public ?int $index = null,
+        public int|string|null $constant = null,
     ) {
     }
 }
@@ -82,6 +83,8 @@ final class PropertyInfo
 
 final class ClassInfo
 {
+    /** @var array<string, int|string> */
+    public array $constants = [];
     /** @var array<string, PropertyInfo> */
     public array $properties = [];
     /** @var array<string, RoutineInfo> */

@@ -127,6 +127,7 @@ final class Module
 final class Capability
 {
     public const EXCEPTION = 6;
+    public const DELETE_TRANSIENT = 7;
 
     // Symbol, positional arity, callback shape (zero for no callback), result type.
     public const TABLE = [
@@ -136,6 +137,7 @@ final class Capability
         4 => ['remove_action', 3, 1, Type::BOOL],
         5 => ['do_action', 2, 0, Type::VOID],
         self::EXCEPTION => ['InvalidArgumentException', 1, 0, Type::VOID],
+        self::DELETE_TRANSIENT => ['delete_transient', 1, 0, Type::BOOL],
     ];
 
     public static function id(string $name): int

@@ -54,8 +54,11 @@ The shared capability registry defines each numeric ID and call shape. The compi
 | 4 | WordPress `\remove_action` | `(hook, callback, priority)` returns `bool`. |
 | 5 | WordPress `\do_action` | `(hook, string)` invokes the named action for the approved one-string case and returns void. |
 | 6 | Exception `\InvalidArgumentException` | One string literal approved by product policy. This capability is available to `THROW` only. |
+| 7 | WordPress `\delete_transient` | One transient name from the product's literal allowlist. Returns the WordPress `bool` result. |
 
 Hook names are literal byte strings constrained to the product's configured hook names per capability. The proof of concept allows the WordPress translation filter `gettext_spp-poc` for filter registration and removal, `spp_poc_refresh_labels` for action registration and removal, and `spp_poc_labels_refreshed` for dispatch. Priority and accepted-argument count are integers. The first profile takes explicit positional arguments for every import. Generic native functions, objects, methods, properties, constants, and caller-supplied arbitrary callables require additional registry definitions and compatibility tests.
+
+Capability 7 extends the SPB 1.0 capability registry using existing `IMPT` and `NATIVE_CALL` encodings. Earlier runtimes reject this unknown ID. Enable the transient operation explicitly in trusted product configuration. Its one string must match a configured literal exactly. HamArz uses `sheyda_hamarz-cron-test-ok`.
 
 An unexpected native exception becomes `SPP_NATIVE_FAILURE` without retaining the underlying message, trace, or arguments in public diagnostics. A failure from a reentrant protected entry preserves its stable SPP error code. A root marked exhausted stays exhausted if native code catches an exception and attempts to re-enter or resume execution. An explicit approved constructor throw at a trusted host entry preserves its declared exception type and public message.
 

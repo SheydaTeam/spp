@@ -269,6 +269,43 @@ SOURCE, 'elseif.php')]);
     check(substr_count($elseifIr, '"node": "Branch"') === 4, 'Elseif lowers one branch per condition.');
     rejects([source('function incomplete(bool $first, bool $second): int { if ($first) { $value = 1; } elseif ($second) { $value = 2; } return $value; }', 'elseif-incomplete.php')],
         'local', DiagnosticCode::UnsupportedSemantics);
+    $shortCircuit = $compiler->compile([source(<<<'SOURCE'
+function checked(bool $first, bool $second): bool {
+    if (($first && $second) or result()) {
+        return true;
+    }
+    return ($first or $second) and $first;
+}
+function result(): bool { return false; }
+SOURCE, 'short-circuit.php')]);
+    check(substr_count($serializer->serialize($shortCircuit), '"node": "ShortCircuit"') === 4,
+        'Logical operators retain conditional evaluation in typed IR.');
+    foreach (['(new Flag()) && true', 'false || (new Flag())'] as $expression) {
+        rejects([source('class Flag { public function __construct() {} } function invalid(): bool { return ' . $expression . '; }')],
+            'operator', DiagnosticCode::UnsupportedSemantics);
+    }
+    rejects([source('function effect(): bool { return true; } function invalid(bool $flag): array { return [$flag && effect()]; }')],
+        'list', DiagnosticCode::UnsupportedSemantics);
+    $ternaries = $compiler->compile([source(<<<'SOURCE'
+function selected(bool $first, bool $second): int {
+    return ($first ? 1 : (($first ?: $second) ? 2 : 3)) + 4;
+}
+function defaultValue(bool $first, bool $second): bool {
+    return $first ?: $second ?: false;
+}
+SOURCE, 'ternary.php')]);
+    check(substr_count($serializer->serialize($ternaries), '"node": "ConditionalValue"') === 5,
+        'Ternary values preserve nested branches and join integer bounds.');
+    foreach (['true ? 2 : "3"', 'true ?: "x"'] as $expression) {
+        rejects([source('function invalid(): int { return ' . $expression . '; }')],
+            'operator', DiagnosticCode::UnsupportedSemantics);
+    }
+    rejects([source('function effect(): int { return 1; } function invalid(bool $flag): array { return [$flag ? effect() : 2]; }')],
+        'list', DiagnosticCode::UnsupportedSemantics);
+    foreach (['$flag ? true : $flag ? false : true', '$flag ? true : $flag ?: false', '$flag ?: $flag ? false : true'] as $expression) {
+        rejects([source('function ambiguous(bool $flag): bool { return ' . $expression . '; }')],
+            'operator', DiagnosticCode::UnsupportedSyntax);
+    }
     $program = $compiler->compile([$b, $a]);
     $ir = $serializer->serialize($program);
     expectNodes($ir, ['Import', 'ObjectCreate', 'MethodCall', 'FunctionCall', 'Jump', 'StoreLocal']);
@@ -286,8 +323,7 @@ SOURCE, 'elseif.php')]);
     $values = $native->modules[0]->declarations[0];
     $ret = $values->blocks[3]->terminator->value;
     check($ret instanceof IR\ListValue && count($ret->items) === 12 && $ret->items[7]->operator === IR\Operator::Identical
-        && $ret->items[9] instanceof IR\Binary && $ret->items[9]->operator === IR\Operator::Identical
-        && $ret->items[9]->right instanceof IR\Literal && $ret->items[9]->right->value === false
+        && $ret->items[9] instanceof IR\BooleanNot && $ret->items[9]->operand->type === IR\ValueType::Bool
         && $ret->items[10] instanceof IR\Binary && $ret->items[10]->left instanceof IR\Binary
         && $ret->items[10]->right instanceof IR\Literal && $ret->items[10]->right->value === false,
         'IR models the ordered list, boolean negation and strict identity from negative identity');
@@ -324,13 +360,13 @@ SOURCE);
         ['function', 'function f(): int { return 1; } function g(): int { return f(1); }', DiagnosticCode::UnsupportedSemantics],
         ['operator', 'function f(): int { return 9223372036854775807 + 1; }', DiagnosticCode::UnsupportedSemantics],
         ['operator', 'function f(int $v): int { return $v * 2; }', DiagnosticCode::UnsupportedSemantics],
-        ['operator', 'function f(int $v): bool { return !$v; }', DiagnosticCode::UnsupportedSemantics],
+        ['operator', 'class Flag { public function __construct() {} } function f(): bool { return !(new Flag()); }', DiagnosticCode::UnsupportedSemantics],
         ['operator', 'function a(): bool { return true; } function b(): bool { return !a() !== false; }', DiagnosticCode::UnsupportedSemantics],
         ['operator', 'function f(): int { return 1; } function g(): int { return f() + f(); }', DiagnosticCode::UnsupportedSemantics],
         ['literal.scalar', 'function f(): int { return 0o10; }', DiagnosticCode::UnsupportedSyntax],
         ['other-literal', 'function f(): void { 2.1; }', DiagnosticCode::UnsupportedSyntax],
         ['constant', 'function f(): void { SOME_CONSTANT; }', DiagnosticCode::UnsupportedSemantics],
-        ['flow', 'function f(): void { if (1) {} }', DiagnosticCode::UnsupportedSemantics],
+        ['flow', 'class Flag { public function __construct() {} } function f(): void { if (new Flag()) {} }', DiagnosticCode::UnsupportedSemantics],
         ['flow', 'function f(bool $flag): int { if ($flag) { return 1; } }', DiagnosticCode::UnsupportedSemantics],
         ['local', 'function f(bool $a): int { if ($a) { $b = 1; } return $b; }', DiagnosticCode::UnsupportedSemantics],
         ['local', 'function f(bool $a): int { if ($a) { $b = 1; } else { $b = false; } return $b; }', DiagnosticCode::UnsupportedSemantics],
@@ -340,7 +376,12 @@ SOURCE);
         ['list', 'function f(): array { return [...[1]]; }', DiagnosticCode::UnsupportedSyntax],
         ['list', 'function f(array $x): int { return $x[0]; }', DiagnosticCode::UnsupportedSemantics],
         ['list', 'function f(): int { $x = [1]; return $x[-1]; }', DiagnosticCode::UnsupportedSemantics],
-        ['class', 'class A {}', DiagnosticCode::UnsupportedSyntax],
+        ['constructor', 'class A {}', DiagnosticCode::UnsupportedSemantics],
+        ['class', 'abstract class A { public function __construct() {} }', DiagnosticCode::UnsupportedSyntax],
+        ['class-constant', 'class A { private const HIDDEN = 1; public function __construct() {} }', DiagnosticCode::UnsupportedSyntax],
+        ['class-constant', 'class A { public const BAD = 1 + 2; public function __construct() {} }', DiagnosticCode::UnsupportedSemantics],
+        ['class-constant', 'class A { const COUNT = 1; public function __construct() {} } function f(): int { return A::count; }', DiagnosticCode::UnsupportedSemantics],
+        ['class-constant', 'function f(): int { return ForeignType::COUNT; }', DiagnosticCode::UnsupportedSemantics],
         ['interface', 'interface A {}', DiagnosticCode::UnsupportedSyntax],
         ['trait', 'final class A { use Something { Something::x as y; } public function __construct() {} }', DiagnosticCode::UnsupportedSyntax],
         ['inheritance', 'final class A extends B { public function __construct() {} }', DiagnosticCode::UnsupportedSyntax],

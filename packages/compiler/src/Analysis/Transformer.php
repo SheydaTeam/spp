@@ -202,8 +202,13 @@ final class Transformer
                 'false' => false,
                 'null' => null,
             }),
+            $expr instanceof Expr\ClassConstFetch => new IR\Literal($loc, $info->constant),
             $expr instanceof Expr\UnaryMinus => new IR\Literal($loc, -$expr->expr->value),
-            $expr instanceof Expr\BooleanNot => $this->negate($this->expression($routine, $expr->expr), $loc),
+            $expr instanceof Expr\BooleanNot => new IR\BooleanNot($loc, $this->expression($routine, $expr->expr)),
+            $expr instanceof Expr\Ternary => new IR\ConditionalValue($loc, $type,
+                $this->expression($routine, $expr->cond),
+                $expr->if === null ? null : $this->expression($routine, $expr->if),
+                $this->expression($routine, $expr->else)),
             $expr instanceof Expr\Variable => new IR\LocalRead($loc, $type, $info->index),
             $expr instanceof Expr\BinaryOp => $this->binary($routine, $expr, $loc),
             $expr instanceof Expr\Array_ && $type === IR\ValueType::MethodCallback => new IR\MethodCallback(
@@ -247,14 +252,22 @@ final class Transformer
         };
     }
 
-    private function binary(RoutineInfo $routine, Expr\BinaryOp $expr, SourceRange $location): IR\Binary
+    private function binary(RoutineInfo $routine, Expr\BinaryOp $expr, SourceRange $location): IR\Binary|IR\ShortCircuit
     {
+        $left = $this->expression($routine, $expr->left);
+        $right = $this->expression($routine, $expr->right);
+        if ($expr instanceof Expr\BinaryOp\BooleanAnd || $expr instanceof Expr\BinaryOp\LogicalAnd) {
+            return new IR\ShortCircuit($location, $left, $right, evaluateRightWhen: true);
+        }
+        if ($expr instanceof Expr\BinaryOp\BooleanOr || $expr instanceof Expr\BinaryOp\LogicalOr) {
+            return new IR\ShortCircuit($location, $left, $right, evaluateRightWhen: false);
+        }
         $notIdentical = $expr instanceof Expr\BinaryOp\NotIdentical;
         $comparison = new IR\Binary(
             $location,
             $notIdentical ? IR\Operator::Identical : IR\Operator::from($expr->getOperatorSigil()),
-            $this->expression($routine, $expr->left),
-            $this->expression($routine, $expr->right),
+            $left,
+            $right,
         );
         return $notIdentical ? $this->negate($comparison, $location) : $comparison;
     }

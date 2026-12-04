@@ -134,7 +134,7 @@ try {
         'function f(): void { try {} finally {} }',
         'function f(): int { return 1.0; }',
         'function f(): array { return ["0" => true]; }',
-        'function f(): int { if ("1") { return 1; } return 0; }',
+        'class Flag { public function __construct() {} } function f(): void { if (new Flag()) {} }',
     ];
     foreach ($badSources as $source) {
         $unit = new \Spp\Compiler\Source\SourceFile('negative.php', '<?php declare(strict_types=1); namespace Test; ' . $source);

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use Spp\Format\Capability;
 use Spp\Format\FunctionDescriptor;
 use Spp\Format\ImportPolicy;
 use Spp\Format\InvalidBytecode;
@@ -34,11 +35,13 @@ function rejects(callable $action, string $text): void
 }
 
 /** @return array<string, string> */
-function sections(string $code, array $constants = [], int $result = Type::VOID, int $locals = 0, int $flags = 0): array
+function sections(
+    string $code, array $constants = [], int $result = Type::VOID, int $locals = 0, int $flags = 0, array $imports = [],
+): array
 {
     return ModuleCodec::encode(new Module($constants, [new Symbol(Symbol::FUNCTION_, 'Fixture\run')], [], [
         new FunctionDescriptor(0, null, $flags, $result, [], [], $locals, 0, strlen($code)),
-    ], $code, []));
+    ], $code, $imports));
 }
 
 function badCode(string $code, string $text, array $constants = [], int $result = Type::VOID, int $locals = 0): void
@@ -113,6 +116,20 @@ try {
         [5],
     ));
     rejects(static fn () => $verifier->verify($dispatchSections, testPolicy()), 'Wrong stack argument type');
+    $transient = 'sheyda_hamarz-cron-test-ok';
+    $transientPolicy = new ImportPolicy(['delete_transient' => [$transient]]);
+    $delete = $const() . Opcode::encode(Opcode::NATIVE_CALL, [0, 1]) . $retValue;
+    $deleteImports = [Capability::DELETE_TRANSIENT];
+    $deleteSections = sections($delete, [$transient], Type::BOOL, imports: $deleteImports);
+    check($verifier->verify($deleteSections, $transientPolicy)->module->imports === [7], 'Wrong transient capability ID.');
+    rejects(static fn () => $verifier->verify($deleteSections), 'policy enabled');
+    rejects(static fn () => $verifier->verify(sections($delete, ['unapproved'], Type::BOOL, imports: $deleteImports),
+        $transientPolicy), 'unapproved literal');
+    rejects(static fn () => $verifier->verify(sections($delete, [123], Type::BOOL, imports: $deleteImports),
+        $transientPolicy), 'unapproved literal');
+    $extraArgument = $const() . $const() . Opcode::encode(Opcode::NATIVE_CALL, [0, 2]) . $retValue;
+    rejects(static fn () => $verifier->verify(sections($extraArgument, [$transient], Type::BOOL, imports: $deleteImports),
+        $transientPolicy), 'Wrong arity');
     rejects(static fn () => $verifier->verify(sections($ret, [], Type::VOID, 0, 8)), 'Invalid function flags');
     $verifier->verify(sections($const() . $conditional(13) . $const(1) . $retValue . $const(2) . $retValue,
         [false, 42, 27], Type::INT));

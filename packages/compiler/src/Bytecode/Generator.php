@@ -296,6 +296,7 @@ final class Emission
             $body->branch($node->location, Opcode::JUMP, $node->target);
         } elseif ($node instanceof IR\Branch) {
             $this->expression($body, $node->condition);
+            $this->boolean($body, $node->condition);
             $body->branch($node->location, Opcode::JUMP_IF_FALSE, $node->whenFalse);
             if ($node->whenTrue !== $following) {
                 $body->branch($node->location, Opcode::JUMP, $node->whenTrue);
@@ -329,6 +330,14 @@ final class Emission
                 IR\Operator::Subtract => Opcode::SUB,
                 IR\Operator::Multiply => Opcode::MUL,
             });
+        } elseif ($node instanceof IR\BooleanNot) {
+            $this->expression($body, $node->operand);
+            $this->boolean($body, $node->operand);
+            $this->negate($body, $location);
+        } elseif ($node instanceof IR\ShortCircuit) {
+            $this->shortCircuit($body, $node);
+        } elseif ($node instanceof IR\ConditionalValue) {
+            $this->conditionalValue($body, $node);
         } elseif ($node instanceof IR\ListValue) {
             $this->arguments($body, $node->items);
             $body->emit($location, Opcode::ARRAY_NEW, count($node->items));
@@ -364,6 +373,96 @@ final class Emission
         }
     }
 
+    private function shortCircuit(FunctionEmission $body, IR\ShortCircuit $node): void
+    {
+        $location = $node->location;
+        $done = $body->expressionLabel();
+        $this->expression($body, $node->left);
+        $this->boolean($body, $node->left);
+        // One copy is consumed by the branch. A skipped right operand leaves the other copy as the result.
+        $body->emit($location, Opcode::DUP);
+        if ($node->evaluateRightWhen) {
+            $body->branch($location, Opcode::JUMP_IF_FALSE, $done);
+        } else {
+            $right = $body->expressionLabel();
+            $body->branch($location, Opcode::JUMP_IF_FALSE, $right);
+            $body->branch($location, Opcode::JUMP, $done);
+            $body->mark($right);
+        }
+        $body->emit($location, Opcode::POP);
+        $this->expression($body, $node->right);
+        $this->boolean($body, $node->right);
+        $body->mark($done);
+    }
+
+    private function conditionalValue(FunctionEmission $body, IR\ConditionalValue $node): void
+    {
+        $whenFalse = $body->expressionLabel();
+        $done = $body->expressionLabel();
+        $this->expression($body, $node->condition);
+        if ($node->whenTrue === null) {
+            $body->emit($node->location, Opcode::DUP);
+        }
+        $this->boolean($body, $node->condition);
+        $body->branch($node->location, Opcode::JUMP_IF_FALSE, $whenFalse);
+        if ($node->whenTrue !== null) {
+            $this->expression($body, $node->whenTrue);
+        }
+        $body->branch($node->location, Opcode::JUMP, $done);
+        $body->mark($whenFalse);
+        if ($node->whenTrue === null) {
+            $body->emit($node->location, Opcode::POP);
+        }
+        $this->expression($body, $node->whenFalse);
+        $body->mark($done);
+    }
+
+    /** Convert the value already on top of the operand stack. */
+    private function boolean(FunctionEmission $body, IR\Expression $value): void
+    {
+        $location = $value->location;
+        switch ($value->type) {
+            case IR\ValueType::Bool:
+                return;
+            case IR\ValueType::Null:
+                $body->emit($location, Opcode::POP);
+                $body->emit($location, Opcode::CONST_, $this->constant(false));
+                return;
+            case IR\ValueType::String:
+                $nonempty = $body->expressionLabel();
+                $done = $body->expressionLabel();
+                $body->emit($location, Opcode::DUP);
+                $body->emit($location, Opcode::CONST_, $this->constant(''));
+                $body->emit($location, Opcode::IDENTICAL);
+                $body->branch($location, Opcode::JUMP_IF_FALSE, $nonempty);
+                $body->emit($location, Opcode::POP);
+                $body->emit($location, Opcode::CONST_, $this->constant(false));
+                $body->branch($location, Opcode::JUMP, $done);
+                $body->mark($nonempty);
+                $body->emit($location, Opcode::CONST_, $this->constant('0'));
+                $body->emit($location, Opcode::IDENTICAL);
+                $this->negate($body, $location);
+                $body->mark($done);
+                return;
+            case IR\ValueType::Int:
+                $body->emit($location, Opcode::CONST_, $this->constant(0));
+                break;
+            case IR\ValueType::List:
+                $body->emit($location, Opcode::ARRAY_NEW, 0);
+                break;
+            default:
+                throw new InvalidBytecode('Boolean conversion requires a closed value.');
+        }
+        $body->emit($location, Opcode::IDENTICAL);
+        $this->negate($body, $location);
+    }
+
+    private function negate(FunctionEmission $body, SourceRange $location): void
+    {
+        $body->emit($location, Opcode::CONST_, $this->constant(false));
+        $body->emit($location, Opcode::IDENTICAL);
+    }
+
     private function property(IR\PropertyRead $node): int
     {
         return $this->symbolIndexes[Symbol::PROPERTY . ':' . $node->owner . '::' . $node->property];
@@ -381,6 +480,8 @@ final class Emission
 final class FunctionEmission
 {
     private string $code = '';
+    /** Expression labels are separate from the IR's nonnegative block IDs. */
+    private int $nextExpressionLabel = -1;
     /** @var array<int, int> */
     private array $labels = [];
     /** @var array<int, int> */
@@ -391,6 +492,11 @@ final class FunctionEmission
     public function mark(int $block): void
     {
         $this->labels[$block] = strlen($this->code);
+    }
+
+    public function expressionLabel(): int
+    {
+        return $this->nextExpressionLabel--;
     }
 
     public function emit(SourceRange $location, int $opcode, int ...$operands): void

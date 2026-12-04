@@ -64,6 +64,7 @@ final class WordPressDispatcher implements RequestNativeDispatcher
             3 => function_exists('add_action') && function_exists('remove_filter'),
             4 => function_exists('remove_action'),
             5 => function_exists('do_action'),
+            Capability::DELETE_TRANSIENT => function_exists('delete_transient'),
             default => false,
         };
     }
@@ -78,15 +79,18 @@ final class WordPressDispatcher implements RequestNativeDispatcher
             || !is_string($arguments[0]) || !$this->policy->hook($capability, $arguments[0])) {
             throw new RuntimeError(RuntimeError::TYPE);
         }
-        $hook = $arguments[0];
+        $name = $arguments[0];
         ++$this->active;
         try {
             if ($capability === 5) {
                 if (!is_string($arguments[1])) {
                     throw new RuntimeError(RuntimeError::TYPE);
                 }
-                \do_action($hook, $arguments[1]);
+                \do_action($name, $arguments[1]);
                 return null;
+            }
+            if ($capability === Capability::DELETE_TRANSIENT) {
+                return \delete_transient($name);
             }
             $token = $arguments[1];
             $priority = $arguments[2];
@@ -97,8 +101,8 @@ final class WordPressDispatcher implements RequestNativeDispatcher
                 throw new RuntimeError(RuntimeError::TYPE);
             }
             return $arity === 4
-                ? $this->add($capability, $hook, $token, $priority, $accepted, $shape)
-                : $this->remove($capability, $hook, $token, $priority);
+                ? $this->add($capability, $name, $token, $priority, $accepted, $shape)
+                : $this->remove($capability, $name, $token, $priority);
         } finally {
             --$this->active;
         }

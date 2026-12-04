@@ -391,9 +391,9 @@ final class Verifier
         $this->need($capability !== null && $capability !== Capability::EXCEPTION, 'Invalid native call capability.');
         [, $arity, $shape, $type] = Capability::TABLE[$capability];
         $this->need(count($args) === $arity && $args[0]->literal !== null
-            && $this->policy->hook($capability, $args[0]->literal), 'Wrong arity or unapproved literal hook.');
+            && $this->policy->hook($capability, $args[0]->literal), 'Wrong arity or unapproved literal native name.');
         if ($shape === 0) {
-            $this->types($args, [Type::STRING, Type::STRING]);
+            $this->types($args, array_fill(0, $arity, Type::STRING));
         } else {
             $this->need(in_array($args[1]->type, [Type::CLOSURE, ValueProof::CALLBACK], true) && $args[1]->shape === $shape
                 && $args[2]->type === Type::INT, 'Wrong native callback shape or priority.');

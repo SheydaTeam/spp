@@ -23,7 +23,7 @@ The registry is shared by encoding, decoding, verification, and disassembly. Eac
 | 11 | PROPERTY_SET | symbol u16 | Store the declared property type and callback shape. |
 | 12 | METHOD_CALL | function u16, arity u8 | Invoke a public instance method with a matching receiver and parameters. |
 | 13 | FUNCTION_CALL | function u16, arity u8 | Invoke a selected free function with matching parameters. |
-| 14 | NATIVE_CALL | import u16, arity u8 | Invoke a fixed capability with the enabled literal hook and declared arguments. |
+| 14 | NATIVE_CALL | import u16, arity u8 | Invoke a fixed capability with the enabled literal name and declared arguments. |
 | 15 | CLOSURE_CREATE | function u16 | Consume ordered string captures and create a closure at the declared site. |
 | 16 | METHOD_CALLBACK | function u16 | Create a callback handle for the current instance and declared public method. |
 | 17 | RETURN | value flag u8 | Terminate with the declared result or the empty stack for void. |

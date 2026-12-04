@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use Spp\Format\Capability;
 use Spp\Format\ImportPolicy;
 use Spp\Runtime\Bridge\WordPressDispatcher;
 use Spp\Runtime\ModuleConfig;
@@ -165,5 +166,31 @@ expectError(RuntimeError::LIMIT, fn () => $capped->invokeMethod($limited, 'regis
 expectSame('Limited: STOCK', translate('Inventory', 'spp-poc'), 'Earlier native side effect is tracked after a limit');
 $capped->close();
 expectSame('STOCK', translate('Inventory', 'spp-poc'), 'Close cleans up partial registration');
+
+$transient = 'sheyda_hamarz-cron-test-ok';
+$otherTransient = 'spp-unapproved-transient';
+$transientPolicy = new ImportPolicy(['delete_transient' => [$transient]]);
+$transientDispatcher = new WordPressDispatcher($transientPolicy);
+$transientRuntime = new Runtime($fixtures, [], $transientDispatcher);
+expectError(RuntimeError::NATIVE_UNAVAILABLE, fn () => $transientDispatcher->dispatch(Capability::DELETE_TRANSIENT, [$transient]));
+
+// Use WordPress's own in-memory cache path so these tests need no database.
+define('ABSPATH', $wordpress . '/');
+define('WPINC', 'wp-includes');
+foreach (['load.php', 'cache.php', 'option.php'] as $file) {
+    require_once ABSPATH . WPINC . '/' . $file;
+}
+wp_cache_init();
+wp_using_ext_object_cache(true);
+wp_cache_set($transient, 'erase', 'transient');
+wp_cache_set($otherTransient, 'preserve', 'transient');
+expectError(RuntimeError::TYPE, fn () => $transientDispatcher->dispatch(Capability::DELETE_TRANSIENT, [$otherTransient]));
+expectError(RuntimeError::TYPE, fn () => $transientDispatcher->dispatch(Capability::DELETE_TRANSIENT, [$transient, 0]));
+expectError(RuntimeError::TYPE, fn () => $transientDispatcher->dispatch(Capability::DELETE_TRANSIENT, [1]));
+expectSame(true, $transientDispatcher->dispatch(Capability::DELETE_TRANSIENT, [$transient]), 'WordPress reports deletion');
+expectSame(false, wp_cache_get($transient, 'transient'), 'Approved transient was deleted');
+expectSame('preserve', wp_cache_get($otherTransient, 'transient'), 'Other transient remains');
+expectSame(false, $transientDispatcher->dispatch(Capability::DELETE_TRANSIENT, [$transient]), 'WordPress reports missing transient');
+$transientRuntime->close();
 
 printf("PASS: signed bridge with native WordPress %s hooks on PHP %s\n", $wp_version, PHP_VERSION);

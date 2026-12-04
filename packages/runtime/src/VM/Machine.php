@@ -354,15 +354,15 @@ final class Machine
             throw new RuntimeError(RuntimeError::BYTECODE);
         }
         Value::type(Type::STRING, $args[0], $budget);
-        if ($shape === 0) {
-            Value::type(Type::STRING, $args[1], $budget);
-        } else {
+        if ($shape !== 0) {
             Value::type(Type::INT, $args[2], $budget);
             if (!$args[1] instanceof CallbackHandle || $this->bound($args[1])->shape !== $shape
                 || $this->bound($args[1])->module !== $loaded
                 || ($arity === 4 && $args[3] !== ($shape === 1 ? 0 : 2))) {
                 throw new RuntimeError(RuntimeError::BYTECODE);
             }
+        } elseif ($arity === 2) {
+            Value::type(Type::STRING, $args[1], $budget);
         }
         if ($this->dispatcher === null) {
             throw new RuntimeError(RuntimeError::NATIVE_UNAVAILABLE);
